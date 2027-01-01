@@ -106,6 +106,14 @@ final class SigningSerializer implements SerializerInterface
         return $serializer;
     }
 
+    /**
+     * @internal
+     */
+    public function usesPhpSerializer(): bool
+    {
+        return PhpSerializer::class === $this->inner::class;
+    }
+
     public function encode(Envelope $envelope): array
     {
         $encoded = $this->inner->encode($envelope);

@@ -4,6 +4,7 @@ CHANGELOG
 8.3
 ---
 
+ * Add the `deduplicate` option and `DoctrineDeduplicationStamp` to suppress duplicate messages within a queue
  * Report the number of messages awaiting acknowledgement in `getQueueStats()`
  * Implement `QueueStatsAwareInterface` to report queue statistics for the Doctrine transport
  * Make `DoctrineReceiver` and `DoctrineTransport` implement `ReleasableReceiverInterface`

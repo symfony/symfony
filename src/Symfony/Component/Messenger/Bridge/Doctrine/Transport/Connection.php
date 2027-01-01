@@ -15,6 +15,7 @@ use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection as DBALConnection;
 use Doctrine\DBAL\Exception as DBALException;
 use Doctrine\DBAL\Exception\TableNotFoundException;
+use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Doctrine\DBAL\Platforms\AbstractMySQLPlatform;
 use Doctrine\DBAL\Platforms\OraclePlatform;
 use Doctrine\DBAL\Platforms\PostgreSQLPlatform;
@@ -27,6 +28,7 @@ use Doctrine\DBAL\Schema\AbstractAsset;
 use Doctrine\DBAL\Schema\Column;
 use Doctrine\DBAL\Schema\ComparatorConfig;
 use Doctrine\DBAL\Schema\Index;
+use Doctrine\DBAL\Schema\Index\IndexType;
 use Doctrine\DBAL\Schema\Name\Identifier;
 use Doctrine\DBAL\Schema\Name\UnqualifiedName;
 use Doctrine\DBAL\Schema\NamedObject;
@@ -64,6 +66,7 @@ class Connection implements ResetInterface
         'queue_name' => 'default',
         'redeliver_timeout' => 3600,
         'auto_setup' => true,
+        'deduplicate' => false,
     ];
 
     protected ?float $queueEmptiedAt = null;
@@ -88,6 +91,7 @@ class Connection implements ResetInterface
      * * connection: name of the Doctrine's entity manager
      * * queue_name: name of the queue
      * * redeliver_timeout: Timeout before redeliver messages still in handling state (i.e: delivered_at is not null and message is still in table). Default: 3600
+     * * deduplicate: Ignore duplicate messages until acknowledgement or rejection. Enable on all queues sharing the table. Default: false
      * * auto_setup: Whether the table should be created automatically during send / get. Default: true
      */
     public function __construct(
@@ -96,6 +100,13 @@ class Connection implements ResetInterface
     ) {
         $this->configuration = array_replace_recursive(static::DEFAULT_OPTIONS, $configuration);
         $this->autoSetup = $this->configuration['auto_setup'];
+
+        if ($this->configuration['deduplicate']) {
+            $platform = $this->driverConnection->getDatabasePlatform();
+            if (!$platform instanceof PostgreSQLPlatform && !$platform instanceof SQLitePlatform && !$platform instanceof AbstractMySQLPlatform) {
+                throw new InvalidArgumentException('Doctrine transport deduplication requires PostgreSQL, SQLite or MySQL.');
+            }
+        }
     }
 
     public function reset(): void
@@ -169,13 +180,17 @@ class Connection implements ResetInterface
     /**
      * @param int $delay The delay in milliseconds
      *
-     * @return string The inserted id
+     * @return string|null The inserted id, or null for a duplicate
      *
      * @throws DBALException
      */
-    public function send(string $body, array $headers, int $delay = 0): string
+    public function send(string $body, array $headers, int $delay = 0, ?string $deduplicationKey = null): ?string
     {
         $parameters = $this->getInsertParameters(\DateTimeImmutable::createFromTimestamp(microtime(true)), $body, $headers, $delay);
+
+        if (null !== $deduplicationKey) {
+            return $this->executeInsert(fn () => $this->insertUnique($parameters, $deduplicationKey));
+        }
 
         return $this->executeInsert(fn () => $this->insert($this->getInsertSql(1), $parameters, self::INSERT_TYPES));
     }
@@ -183,7 +198,7 @@ class Connection implements ResetInterface
     /**
      * Inserts messages in one transaction, with as few statements as the platform allows.
      *
-     * @param non-empty-array<array{string, array, int}> $messages The arguments of send() for each message
+     * @param non-empty-array<array{string, array, int, 3?: string}> $messages The arguments of send() for each message
      *
      * @return array<string> The inserted ids by the key of the messages, when the platform tells them
      *
@@ -193,6 +208,21 @@ class Connection implements ResetInterface
     {
         $now = \DateTimeImmutable::createFromTimestamp(microtime(true));
         $platform = $this->driverConnection->getDatabasePlatform();
+
+        if ($this->configuration['deduplicate']) {
+            return $this->executeInsert(function () use ($messages, $now) {
+                $ids = [];
+                foreach ($messages as $key => $message) {
+                    $parameters = $this->getInsertParameters($now, $message[0], $message[1], $message[2]);
+                    $id = isset($message[3]) ? $this->insertUnique($parameters, $message[3]) : $this->insert($this->getInsertSql(1), $parameters, self::INSERT_TYPES);
+                    if (null !== $id) {
+                        $ids[$key] = $id;
+                    }
+                }
+
+                return $ids;
+            });
+        }
 
         if (!$platform instanceof AbstractMySQLPlatform && !$platform instanceof PostgreSQLPlatform && !$platform instanceof SQLitePlatform && !$platform instanceof SQLServerPlatform) {
             $sql = $this->getInsertSql(1);
@@ -742,7 +772,7 @@ class Connection implements ResetInterface
         try {
             $result = $insert();
 
-            if ($this->driverConnection->getDatabasePlatform() instanceof PostgreSQLPlatform) {
+            if (null !== $result && [] !== $result && $this->driverConnection->getDatabasePlatform() instanceof PostgreSQLPlatform) {
                 $this->driverConnection->executeStatement('SELECT pg_notify(?, ?)', [$this->configuration['table_name'], $this->configuration['queue_name']]);
             }
 
@@ -791,7 +821,39 @@ class Connection implements ResetInterface
         return $id;
     }
 
-    private function getInsertSql(int $rows): string
+    private function insertUnique(array $parameters, string $key): ?string
+    {
+        $hash = hash('sha256', $this->configuration['queue_name']."\0".$key);
+        $parameters[] = $hash;
+        $types = [...self::INSERT_TYPES, Types::STRING];
+        $sql = $this->getInsertSql(1, true);
+        $platform = $this->driverConnection->getDatabasePlatform();
+
+        if ($platform instanceof AbstractMySQLPlatform) {
+            try {
+                return $this->insert($sql, $parameters, $types);
+            } catch (UniqueConstraintViolationException $e) {
+                // MySQL cannot target a specific constraint with ON DUPLICATE KEY UPDATE.
+                $query = $this->createQueryBuilder()->select('1')->where('m.deduplication_id = ?');
+                if (!$this->driverConnection->fetchOne($query->getSQL().' LOCK IN SHARE MODE', [$hash])) {
+                    throw $e;
+                }
+
+                return null;
+            }
+        }
+
+        $sql .= ' ON CONFLICT (deduplication_id) DO NOTHING';
+        if ($platform instanceof PostgreSQLPlatform) {
+            $id = $this->driverConnection->fetchOne($sql.' RETURNING id', $parameters, $types);
+
+            return false === $id ? null : (string) $id;
+        }
+
+        return $this->driverConnection->executeStatement($sql, $parameters, $types) ? (string) $this->driverConnection->lastInsertId() : null;
+    }
+
+    private function getInsertSql(int $rows, bool $deduplicate = false): string
     {
         $sql = $this->driverConnection->createQueryBuilder()
             ->insert($this->configuration['table_name'])
@@ -801,7 +863,7 @@ class Connection implements ResetInterface
                 'queue_name' => '?',
                 'created_at' => '?',
                 'available_at' => '?',
-            ])
+            ] + ($deduplicate ? ['deduplication_id' => '?'] : []))
             ->getSQL();
 
         return $sql.str_repeat(', (?, ?, ?, ?, ?)', $rows - 1);
@@ -875,7 +937,7 @@ class Connection implements ResetInterface
             $idEditor->setAutoincrement(true);
         }
 
-        return Table::editor()
+        $table = Table::editor()
             ->setUnquotedName($this->configuration['table_name'])
             // add an internal option to mark that we created this & the non-namespaced table name
             ->setOptions([self::TABLE_OPTION_NAME => $this->configuration['table_name']])
@@ -888,8 +950,14 @@ class Connection implements ResetInterface
             ->addColumn(Column::editor()->setUnquotedName('available_at')->setTypeName(Types::DATETIME_IMMUTABLE)->setNotNull(true)->create())
             ->addColumn(Column::editor()->setUnquotedName('delivered_at')->setTypeName(Types::DATETIME_IMMUTABLE)->setNotNull(false)->create())
             ->addPrimaryKeyConstraint(new PrimaryKeyConstraint(null, [new UnqualifiedName(Identifier::unquoted('id'))], true))
-            ->addIndex(Index::editor()->setUnquotedColumnNames('queue_name', 'available_at', 'delivered_at', 'id'))
-            ->create();
+            ->addIndex(Index::editor()->setUnquotedColumnNames('queue_name', 'available_at', 'delivered_at', 'id'));
+
+        if ($this->configuration['deduplicate']) {
+            $table->addColumn(Column::editor()->setUnquotedName('deduplication_id')->setTypeName(Types::STRING)->setLength(64)->setNotNull(false)->create());
+            $table->addIndex(Index::editor()->setUnquotedColumnNames('deduplication_id')->setType(IndexType::UNIQUE));
+        }
+
+        return $table->create();
     }
 
     /**
@@ -911,6 +979,11 @@ class Connection implements ResetInterface
         $table->addColumn('delivered_at', Types::DATETIME_IMMUTABLE, ['notnull' => false]);
         $table->addPrimaryKeyConstraint(new PrimaryKeyConstraint(null, [new UnqualifiedName(Identifier::unquoted('id'))], true));
         $table->addIndex(['queue_name', 'available_at', 'delivered_at', 'id']);
+
+        if ($this->configuration['deduplicate']) {
+            $table->addColumn('deduplication_id', Types::STRING, ['length' => 64, 'notnull' => false]); // @phpstan-ignore method.deprecated (Only called on DBAL < 4.5, before the schema editor was available.)
+            $table->addUniqueIndex(['deduplication_id']); // @phpstan-ignore method.deprecated (Only called on DBAL < 4.5, before the schema editor was available.)
+        }
     }
 
     private function decodeEnvelopeHeaders(array $doctrineEnvelope): array

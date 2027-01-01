@@ -14,11 +14,17 @@ namespace Symfony\Component\Messenger\Bridge\Doctrine\Transport;
 use Doctrine\DBAL\Exception as DBALException;
 use Symfony\Component\Messenger\Envelope;
 use Symfony\Component\Messenger\Exception\TransportException;
+use Symfony\Component\Messenger\Stamp\CausationStamp;
+use Symfony\Component\Messenger\Stamp\CorrelationStamp;
 use Symfony\Component\Messenger\Stamp\DelayStamp;
+use Symfony\Component\Messenger\Stamp\MessageIdStamp;
+use Symfony\Component\Messenger\Stamp\OutboxStamp;
+use Symfony\Component\Messenger\Stamp\RedeliveryStamp;
 use Symfony\Component\Messenger\Stamp\TransportMessageIdStamp;
 use Symfony\Component\Messenger\Transport\Sender\BatchSenderInterface;
 use Symfony\Component\Messenger\Transport\Serialization\PhpSerializer;
 use Symfony\Component\Messenger\Transport\Serialization\SerializerInterface;
+use Symfony\Component\Messenger\Transport\Serialization\SigningSerializer;
 
 /**
  * @author Vincent Touzet <vincent.touzet@gmail.com>
@@ -36,19 +42,13 @@ class DoctrineSender implements BatchSenderInterface
 
     public function send(Envelope $envelope): Envelope
     {
-        $encodedMessage = $this->serializer->encode($envelope);
-
-        /** @var DelayStamp|null $delayStamp */
-        $delayStamp = $envelope->last(DelayStamp::class);
-        $delay = null !== $delayStamp ? $delayStamp->getDelay() : 0;
-
         try {
-            $id = $this->connection->send($encodedMessage['body'], $encodedMessage['headers'] ?? [], $delay);
+            $id = $this->connection->send(...$this->encode($envelope));
         } catch (DBALException $exception) {
             throw new TransportException($exception->getMessage(), 0, $exception);
         }
 
-        return $envelope->with(new TransportMessageIdStamp($id));
+        return null === $id ? $envelope : $envelope->with(new TransportMessageIdStamp($id));
     }
 
     public function sendBatch(array $envelopes): array
@@ -56,8 +56,7 @@ class DoctrineSender implements BatchSenderInterface
         $messages = [];
 
         foreach ($envelopes as $key => $envelope) {
-            $encodedMessage = $this->serializer->encode($envelope);
-            $messages[$key] = [$encodedMessage['body'], $encodedMessage['headers'] ?? [], $envelope->last(DelayStamp::class)?->getDelay() ?? 0];
+            $messages[$key] = $this->encode($envelope);
         }
 
         try {
@@ -71,5 +70,40 @@ class DoctrineSender implements BatchSenderInterface
         }
 
         return $envelopes;
+    }
+
+    /**
+     * @return array{string, array, int, 3?: string}
+     */
+    private function encode(Envelope $envelope): array
+    {
+        $encoded = $this->serializer->encode($envelope);
+        $message = [$encoded['body'], $encoded['headers'] ?? [], $envelope->last(DelayStamp::class)?->getDelay() ?? 0];
+
+        // A retry can be sent before the worker removes the original row.
+        if (($this->connection->getConfiguration()['deduplicate'] ?? false) && !$envelope->last(RedeliveryStamp::class)) {
+            $target = $envelope->last(OutboxStamp::class)?->getTransportName();
+            $stamp = $envelope->last(DoctrineDeduplicationStamp::class);
+            $message[] = $stamp ? serialize([$target, $stamp->key]) : serialize([$target, $envelope->getMessage()::class, $this->getDeduplicationBody($envelope, $encoded['body'])]);
+        }
+
+        return $message;
+    }
+
+    private function getDeduplicationBody(Envelope $envelope, string $body): string
+    {
+        // Calling a custom encoder again can have side effects, e.g. storing another claim check.
+        if (PhpSerializer::class !== $this->serializer::class && !($this->serializer instanceof SigningSerializer && $this->serializer->usesPhpSerializer())) {
+            return $body;
+        }
+
+        $withoutIds = $envelope;
+        foreach ([TransportMessageIdStamp::class, MessageIdStamp::class, CorrelationStamp::class, CausationStamp::class] as $class) {
+            if ($envelope->last($class)) {
+                $withoutIds = $withoutIds->withoutAll($class);
+            }
+        }
+
+        return $withoutIds === $envelope ? $body : $this->serializer->encode($withoutIds)['body'];
     }
 }

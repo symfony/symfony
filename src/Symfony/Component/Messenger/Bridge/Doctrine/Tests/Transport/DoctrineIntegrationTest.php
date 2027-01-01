@@ -16,6 +16,7 @@ use Doctrine\DBAL\DriverManager;
 use Doctrine\DBAL\Logging\Middleware;
 use Doctrine\DBAL\Schema\DefaultSchemaManagerFactory;
 use Doctrine\DBAL\Tools\DsnParser;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RequiresPhpExtension;
 use PHPUnit\Framework\TestCase;
@@ -24,13 +25,27 @@ use Symfony\Bridge\PhpUnit\ClockMock;
 use Symfony\Component\EventDispatcher\EventDispatcher;
 use Symfony\Component\Messenger\Bridge\Doctrine\Tests\Fixtures\DummyMessage;
 use Symfony\Component\Messenger\Bridge\Doctrine\Transport\Connection;
+use Symfony\Component\Messenger\Bridge\Doctrine\Transport\DoctrineDeduplicationStamp;
 use Symfony\Component\Messenger\Bridge\Doctrine\Transport\DoctrineTransport;
 use Symfony\Component\Messenger\Envelope;
 use Symfony\Component\Messenger\Event\WorkerMessageHandledEvent;
 use Symfony\Component\Messenger\EventListener\StopWorkerOnMessageLimitListener;
 use Symfony\Component\Messenger\Exception\TransportException;
 use Symfony\Component\Messenger\MessageBus;
+use Symfony\Component\Messenger\Stamp\CausationStamp;
+use Symfony\Component\Messenger\Stamp\CorrelationStamp;
+use Symfony\Component\Messenger\Stamp\DelayStamp;
+use Symfony\Component\Messenger\Stamp\MessageIdStamp;
+use Symfony\Component\Messenger\Stamp\OutboxStamp;
+use Symfony\Component\Messenger\Stamp\ReceivedStamp;
+use Symfony\Component\Messenger\Stamp\RedeliveryStamp;
+use Symfony\Component\Messenger\Stamp\TransportMessageIdStamp;
+use Symfony\Component\Messenger\Transport\InMemory\InMemoryTransport;
+use Symfony\Component\Messenger\Transport\Sender\OutboxSender;
 use Symfony\Component\Messenger\Transport\Serialization\PhpSerializer;
+use Symfony\Component\Messenger\Transport\Serialization\Serializer;
+use Symfony\Component\Messenger\Transport\Serialization\SerializerInterface;
+use Symfony\Component\Messenger\Transport\Serialization\SigningSerializer;
 use Symfony\Component\Messenger\Worker;
 
 #[RequiresPhpExtension('pdo_sqlite')]
@@ -78,6 +93,146 @@ class DoctrineIntegrationTest extends TestCase
 
         sleep(16);
         $this->assertSame(['count' => 3, 'delayed' => 0, 'oldest_ready_age' => 3616, 'in_flight' => 0], $transport->getQueueStats());
+    }
+
+    public function testDeduplicationIsScopedToTheQueueUntilAcknowledgement()
+    {
+        $transport = new DoctrineTransport(new Connection(['deduplicate' => true], $this->driverConnection), new PhpSerializer());
+        $other = new DoctrineTransport(new Connection(['deduplicate' => true, 'queue_name' => 'other'], $this->driverConnection), new PhpSerializer());
+        $envelope = new Envelope(new DummyMessage('a'));
+
+        $this->assertNotNull($transport->send($envelope)->last(TransportMessageIdStamp::class));
+        $this->assertNull($transport->send(new Envelope(new DummyMessage('a')))->last(TransportMessageIdStamp::class));
+        $this->assertNotNull($other->send($envelope)->last(TransportMessageIdStamp::class));
+        $this->assertSame(1, $transport->getMessageCount());
+        $received = $transport->get()[0];
+        $this->assertNull($transport->send($envelope)->last(TransportMessageIdStamp::class));
+        $transport->ack($received);
+        $this->assertNotNull($transport->send($envelope)->last(TransportMessageIdStamp::class));
+    }
+
+    public function testDeduplicationInABatchPreservesKeysAndTheFirstPayload()
+    {
+        $transport = new DoctrineTransport(new Connection(['deduplicate' => true], $this->driverConnection), new PhpSerializer());
+        $key = new DoctrineDeduplicationStamp('customer');
+        $sent = $transport->sendBatch([
+            'first' => new Envelope(new DummyMessage('first'), [$key]),
+            'duplicate' => new Envelope(new DummyMessage('second'), [$key]),
+            'last' => new Envelope(new DummyMessage('third')),
+        ]);
+
+        $this->assertNotNull($sent['first']->last(TransportMessageIdStamp::class));
+        $this->assertNull($sent['duplicate']->last(TransportMessageIdStamp::class));
+        $this->assertNotNull($sent['last']->last(TransportMessageIdStamp::class));
+        $this->assertSame(2, $transport->getMessageCount());
+        $this->assertSame('first', $transport->get()[0]->getMessage()->getMessage());
+    }
+
+    public static function providePhpSerializers(): iterable
+    {
+        yield 'unsigned' => [new PhpSerializer()];
+        yield 'signed' => [new SigningSerializer(new PhpSerializer(), 'secret')];
+    }
+
+    #[DataProvider('providePhpSerializers')]
+    public function testDeduplicationIgnoresDeliveryAndFlowIdsButKeepsThemOnTheMessage(SerializerInterface $serializer)
+    {
+        $transport = new DoctrineTransport(new Connection(['deduplicate' => true], $this->driverConnection), $serializer);
+        foreach (['first', 'second'] as $id) {
+            $transport->send(new Envelope(new DummyMessage('a'), [new MessageIdStamp($id), new CorrelationStamp($id), new CausationStamp($id), new TransportMessageIdStamp($id)]));
+        }
+
+        $this->assertSame(1, $transport->getMessageCount());
+        $received = $transport->get()[0];
+        $this->assertSame('first', $received->last(MessageIdStamp::class)->getId());
+        $this->assertSame('first', $received->last(CorrelationStamp::class)->getId());
+        $this->assertSame('first', $received->last(CausationStamp::class)->getId());
+    }
+
+    public function testDeduplicationInASharedOutboxKeepsEachDestination()
+    {
+        $outbox = new DoctrineTransport(new Connection(['deduplicate' => true], $this->driverConnection), Serializer::create());
+        foreach (['a', 'b', 'a'] as $name) {
+            $sender = new OutboxSender(new InMemoryTransport(), $outbox, $name, 'outbox');
+            $sender->send(new Envelope(new DummyMessage('a')));
+            $sender->send(new Envelope(new DummyMessage('b'), [new DoctrineDeduplicationStamp('key')]));
+        }
+
+        $targets = \array_map(static fn (Envelope $envelope) => $envelope->last(OutboxStamp::class)->getTransportName(), iterator_to_array($outbox->all()));
+        $this->assertEqualsCanonicalizing(['a', 'a', 'b', 'b'], $targets);
+    }
+
+    public function testDeduplicationOfMessagesForwardedFromAnOutbox()
+    {
+        $target = new DoctrineTransport(new Connection(['deduplicate' => true], $this->driverConnection), new PhpSerializer());
+        $outbox = new InMemoryTransport(new PhpSerializer());
+        $sender = new OutboxSender($target, $outbox, 'orders', 'outbox');
+
+        foreach (['first', 'second'] as $payload) {
+            $sender->send(new Envelope(new DummyMessage($payload), [new DoctrineDeduplicationStamp('order')]));
+            $sender->send(new Envelope(new DummyMessage('same')));
+        }
+
+        foreach ($outbox->get(4) as $envelope) {
+            $sender->send($envelope->with(new ReceivedStamp('outbox')));
+        }
+
+        $messages = \array_map(static fn (Envelope $envelope) => $envelope->getMessage()->getMessage(), iterator_to_array($target->all()));
+        $this->assertEqualsCanonicalizing(['first', 'same'], $messages);
+    }
+
+    public static function provideRedeliveryCounts(): iterable
+    {
+        yield 'deferral' => [0];
+        yield 'retry' => [1];
+    }
+
+    #[DataProvider('provideRedeliveryCounts')]
+    public function testDeduplicationDoesNotDiscardARetryWhileTheOriginalIsInFlight(int $count)
+    {
+        $transport = new DoctrineTransport(new Connection(['deduplicate' => true], $this->driverConnection), new PhpSerializer());
+        $key = new DoctrineDeduplicationStamp('order');
+        $transport->send(new Envelope(new DummyMessage('a'), [$key]));
+        $received = $transport->get()[0];
+        $transport->send($received->with($key, new RedeliveryStamp($count), new DelayStamp(60000)));
+        $transport->reject($received);
+
+        $this->assertSame(1, $transport->getQueueStats()['delayed']);
+    }
+
+    public function testEnablingDeduplicationPreservesExistingMessages()
+    {
+        $this->connection->send('legacy', []);
+        $this->connection->send('legacy', []);
+
+        $transport = new DoctrineTransport(new Connection(['deduplicate' => true], $this->driverConnection), new PhpSerializer());
+        $transport->setup();
+        $transport->setup();
+        $message = new Envelope(new DummyMessage('a'));
+        $transport->send($message);
+        $transport->send($message);
+
+        $this->assertSame(3, $transport->getMessageCount());
+    }
+
+    public function testDeduplicationCanBeUsedAgainAfterRejection()
+    {
+        $transport = new DoctrineTransport(new Connection(['deduplicate' => true], $this->driverConnection), new PhpSerializer());
+        $message = new Envelope(new DummyMessage('a'));
+        $transport->send($message);
+        $transport->reject($transport->get()[0]);
+
+        $this->assertNotNull($transport->send($message)->last(TransportMessageIdStamp::class));
+    }
+
+    public function testDeduplicationIsDisabledByDefault()
+    {
+        $transport = new DoctrineTransport($this->connection, new PhpSerializer());
+        $envelope = new Envelope(new DummyMessage('a'));
+        $transport->send($envelope);
+        $transport->send($envelope);
+
+        $this->assertSame(2, $transport->getMessageCount());
     }
 
     public function testBatchAcknowledgementsSplitLargeBatches()

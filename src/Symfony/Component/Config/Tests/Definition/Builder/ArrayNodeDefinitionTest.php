@@ -264,6 +264,43 @@ class ArrayNodeDefinitionTest extends TestCase
         $this->assertSame([], $node->getNode()->normalize(['value' => null]));
     }
 
+    public function testUnsetPrototype()
+    {
+        $node = new ArrayNodeDefinition('root');
+        $node
+            ->children()
+                ->arrayNode('list')
+                    ->scalarPrototype()
+                        ->beforeNormalization()
+                            ->ifTrue(static fn ($value) => !$value)
+                            ->thenUnset()
+                        ->end()
+                    ->end()
+                ->end()
+                ->arrayNode('map')
+                    ->useAttributeAsKey('name')
+                    ->arrayPrototype()
+                        ->beforeNormalization()
+                            ->ifTrue(static fn ($value) => !$value)
+                            ->thenUnset()
+                        ->end()
+                        ->children()
+                            ->scalarNode('value')->end()
+                        ->end()
+                    ->end()
+                ->end()
+            ->end()
+        ;
+
+        $this->assertSame([
+            'list' => ['a', 'b'],
+            'map' => ['foo' => ['value' => 1]],
+        ], $node->getNode()->normalize([
+            'list' => ['a', null, 'b'],
+            'map' => ['foo' => ['value' => 1], 'bar' => null],
+        ]));
+    }
+
     public function testPrototypeVariable()
     {
         $node = new ArrayNodeDefinition('root');

@@ -15,6 +15,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Serializer\Encoder\CsvEncoder;
+use Symfony\Component\Serializer\Exception\InvalidArgumentException;
 use Symfony\Component\Serializer\Exception\NotEncodableValueException;
 use Symfony\Component\Serializer\Exception\UnexpectedValueException;
 
@@ -28,6 +29,70 @@ class CsvEncoderTest extends TestCase
     protected function setUp(): void
     {
         $this->encoder = new CsvEncoder();
+    }
+
+    public function testDecodeIterableReadsFromTheCurrentStreamPosition()
+    {
+        $stream = fopen('php://temp', 'w+');
+        fwrite($stream, "skip\n\xEF\xBB\xBF\"id\";item.name\n1;\"red\nshirt\"\n2;hat\n");
+        fseek($stream, 5);
+
+        $rows = $this->encoder->decodeIterable($stream, [CsvEncoder::DELIMITER_KEY => ';']);
+        $this->assertSame(['id' => '1', 'item' => ['name' => "red\nshirt"]], $rows->current());
+        unset($rows);
+
+        $this->assertSame("2;hat\n", fgets($stream));
+        fclose($stream);
+    }
+
+    public function testDecodeIterableLeavesTheStreamOpenAfterReading()
+    {
+        $stream = fopen('php://temp', 'w+');
+        fwrite($stream, "\nvalue\n");
+        rewind($stream);
+
+        $this->assertSame([[0 => 'value']], iterator_to_array($this->encoder->decodeIterable($stream)));
+        $this->assertTrue(feof($stream));
+        fclose($stream);
+    }
+
+    public function testDecodeIterableRejectsInvalidInput()
+    {
+        $this->expectException(InvalidArgumentException::class);
+
+        iterator_to_array($this->encoder->decodeIterable([]));
+    }
+
+    public function testDecodeIterableOnlyDecodesRequestedRows()
+    {
+        $rows = $this->encoder->decodeIterable("id,item,item.name\n1,red\n2,blue,shirt\n");
+
+        $this->assertSame(['id' => '1', 'item' => 'red'], $rows->current());
+
+        $this->expectException(NotEncodableValueException::class);
+        $this->expectExceptionMessage('CSV header "item" cannot be both a value and a nested array.');
+        $rows->next();
+    }
+
+    public function testDecodeIterablePreservesRowShapeAndKeys()
+    {
+        $csv = "\xEF\xBB\xBFid;item.name\n1;\"red\nshirt\"\n2;hat\n";
+        $rows = $this->encoder->decodeIterable($csv, [CsvEncoder::DELIMITER_KEY => ';']);
+
+        $this->assertSame([
+            ['id' => '1', 'item' => ['name' => "red\nshirt"]],
+            ['id' => '2', 'item' => ['name' => 'hat']],
+        ], iterator_to_array($rows));
+    }
+
+    public function testDecodeIterableAlwaysYieldsRows()
+    {
+        $encoder = new CsvEncoder([CsvEncoder::AS_COLLECTION_KEY => false, CsvEncoder::NO_HEADERS_KEY => true]);
+        $context = [CsvEncoder::HEADERS_KEY => ['id', 'name']];
+
+        $this->assertSame([], iterator_to_array($encoder->decodeIterable('')));
+        $this->assertSame([['id' => '1', 'name' => 'red']], iterator_to_array($encoder->decodeIterable("1,red\n", $context)));
+        $this->assertSame(['id' => '1', 'name' => 'red'], $encoder->decode("1,red\n", 'csv', $context));
     }
 
     public function testDecodeFlatRowsWithMissingAndExtraColumns()

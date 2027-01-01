@@ -83,6 +83,10 @@ final class OneSignalTransport extends AbstractTransport
         } else {
             $options['include_subscription_ids'] = [$recipientId];
         }
+        if ('' === $message->getContent() && !isset($options['template_id']) && !($options['content_available'] ?? false)) {
+            // OneSignal refuses notifications without content
+            $options['contents'] ??= ['en' => $message->getSubject()];
+        }
         $options['headings'] ??= ['en' => $message->getSubject()];
         $options['contents'] ??= ['en' => $message->getContent()];
 

@@ -54,11 +54,14 @@ final class ZendeskTransport extends AbstractTransport
 
         $endpoint = \sprintf('https://%s/api/v2/tickets.json', $this->getEndpoint());
 
+        $content = $message->getNotification()?->getContent() ?? '';
+
         $body = [
             'ticket' => [
                 'subject' => $message->getSubject(),
                 'comment' => [
-                    'body' => $message->getNotification()?->getContent() ?? '',
+                    // Zendesk refuses tickets with an empty comment
+                    'body' => '' === $content ? $message->getSubject() : $content,
                 ],
             ],
         ];

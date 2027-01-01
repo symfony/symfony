@@ -11,11 +11,13 @@
 
 namespace Symfony\Component\Mailer\Tests\Transport;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\PreserveGlobalState;
 use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Mailer\DelayedEnvelope;
 use Symfony\Component\Mailer\Envelope;
+use Symfony\Component\Mailer\Exception\InvalidArgumentException;
 use Symfony\Component\Mailer\Exception\TransportException;
 use Symfony\Component\Mailer\SentMessage;
 use Symfony\Component\Mailer\Tests\Transport\Smtp\DummyStream;
@@ -250,6 +252,253 @@ class SendmailTransportTest extends TestCase
 
         $this->expectException(RateLimitExceededException::class);
         $sendmailTransport->send($mail, $envelope);
+    }
+
+    #[DataProvider('invalidTimeoutProvider')]
+    public function testSetTimeoutRejectsInvalidValues(float $timeout)
+    {
+        $sendmailTransport = new SendmailTransport();
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage(\sprintf('The "timeout" option is not valid: it must be a positive number of seconds, "%s" given.', $timeout));
+
+        $sendmailTransport->setTimeout($timeout);
+    }
+
+    public static function invalidTimeoutProvider(): iterable
+    {
+        yield [0.0];
+        yield [-1.0];
+        yield [\INF];
+        yield [\NAN];
+    }
+
+    public function testInteractiveReadTimeout()
+    {
+        $this->skipOnWindows();
+
+        $code = 'fwrite(STDOUT, "220 test\r\n"); fflush(STDOUT); sleep(15);';
+        $command = 'exec '.escapeshellarg(\PHP_BINARY).' -r '.escapeshellarg($code).' -- -bs';
+        $sendmailTransport = (new SendmailTransport($command))->setTimeout(1.5);
+
+        [$mail, $envelope] = $this->defaultMailAndEnvelope();
+        $start = microtime(true);
+        $exception = null;
+        try {
+            $sendmailTransport->send($mail, $envelope);
+        } catch (TransportException $exception) {
+        }
+        $elapsed = microtime(true) - $start;
+
+        $this->assertInstanceOf(TransportException::class, $exception);
+        $this->assertStringContainsString('timed out.', $exception->getMessage());
+        $this->assertStringContainsString('Connection to "process '.$command.'"', $exception->getMessage());
+        $this->assertLessThan(5.0, $elapsed);
+    }
+
+    public function testInteractiveMidSessionTimeoutTerminatesWithoutHangingOrZombie()
+    {
+        $this->skipOnWindows();
+
+        $pidFile = tempnam(sys_get_temp_dir(), 'sf_mailer_pid_');
+        $code = <<<'PHP'
+            file_put_contents($argv[1], (string) getmypid());
+            if (function_exists('pcntl_async_signals') && function_exists('pcntl_signal')) {
+                pcntl_async_signals(true);
+                pcntl_signal(SIGTERM, SIG_IGN);
+            }
+            fwrite(STDOUT, "220 test\r\n");
+            fflush(STDOUT);
+            fgets(STDIN);
+            fwrite(STDOUT, "250 ok\r\n");
+            fflush(STDOUT);
+            fgets(STDIN);
+            sleep(15);
+            PHP;
+        $command = 'exec '.escapeshellarg(\PHP_BINARY).' -r '.escapeshellarg($code).' '.escapeshellarg($pidFile).' -bs';
+        $sendmailTransport = (new SendmailTransport($command))->setTimeout(1.5);
+
+        try {
+            [$mail, $envelope] = $this->defaultMailAndEnvelope();
+            $start = microtime(true);
+            $exception = null;
+            try {
+                $sendmailTransport->send($mail, $envelope);
+            } catch (TransportException $exception) {
+            }
+            $elapsed = microtime(true) - $start;
+
+            $this->assertInstanceOf(TransportException::class, $exception);
+            $this->assertStringContainsString('timed out.', $exception->getMessage());
+            $this->assertLessThan(5.0, $elapsed);
+            $this->assertProcessNotRunningOrZombie((int) file_get_contents($pidFile));
+        } finally {
+            @unlink($pidFile);
+        }
+    }
+
+    public function testInteractiveProcessReuseSurvivesIdleLongerThanTimeout()
+    {
+        $this->skipOnWindows();
+
+        $pidFile = tempnam(sys_get_temp_dir(), 'sf_mailer_pid_');
+        $receivedFile = tempnam(sys_get_temp_dir(), 'sf_mailer_rcvd_');
+        file_put_contents($pidFile, '');
+        file_put_contents($receivedFile, '');
+        $code = <<<'PHP'
+            file_put_contents($argv[1], getmypid()."\n", FILE_APPEND);
+            fwrite(STDOUT, "220 test\r\n");
+            fflush(STDOUT);
+            $inData = false;
+            while (false !== $line = fgets(STDIN)) {
+                if ($inData) {
+                    if (".\r\n" === $line || ".\n" === $line) {
+                        $inData = false;
+                        file_put_contents($argv[2], "msg\n", FILE_APPEND);
+                        fwrite(STDOUT, "250 ok\r\n");
+                        fflush(STDOUT);
+                    }
+                    continue;
+                }
+                $upper = strtoupper(trim($line));
+                if (str_starts_with($upper, 'HELO') || str_starts_with($upper, 'EHLO') || str_starts_with($upper, 'MAIL FROM') || str_starts_with($upper, 'RCPT TO') || str_starts_with($upper, 'NOOP') || str_starts_with($upper, 'RSET')) {
+                    fwrite(STDOUT, "250 ok\r\n");
+                } elseif ('DATA' === $upper) {
+                    $inData = true;
+                    fwrite(STDOUT, "354 start\r\n");
+                } elseif ('QUIT' === $upper) {
+                    fwrite(STDOUT, "221 bye\r\n");
+                    fflush(STDOUT);
+                    break;
+                } else {
+                    fwrite(STDOUT, "250 ok\r\n");
+                }
+                fflush(STDOUT);
+            }
+            PHP;
+        $command = 'exec '.escapeshellarg(\PHP_BINARY).' -r '.escapeshellarg($code).' '.escapeshellarg($pidFile).' '.escapeshellarg($receivedFile).' -bs';
+        $sendmailTransport = (new SendmailTransport($command))->setTimeout(1.5);
+
+        try {
+            [$mail, $envelope] = $this->defaultMailAndEnvelope();
+            $sendmailTransport->send($mail, $envelope);
+            usleep(1800000);
+            $sendmailTransport->send($mail, $envelope);
+            $sendmailTransport->stop();
+
+            $pids = array_filter(explode("\n", trim(file_get_contents($pidFile))), static fn (string $pid) => '' !== $pid);
+            $received = array_filter(explode("\n", trim(file_get_contents($receivedFile))), static fn (string $line) => '' !== $line);
+            $this->assertCount(1, $pids);
+            $this->assertCount(2, $received);
+        } finally {
+            @unlink($pidFile);
+            @unlink($receivedFile);
+        }
+    }
+
+    public function testNonInteractiveTotalTimeout()
+    {
+        $this->skipOnWindows();
+
+        $pidFile = tempnam(sys_get_temp_dir(), 'sf_mailer_pid_');
+        $code = <<<'PHP'
+            file_put_contents($argv[1], (string) getmypid());
+            if (function_exists('pcntl_async_signals') && function_exists('pcntl_signal')) {
+                pcntl_async_signals(true);
+                pcntl_signal(SIGTERM, SIG_IGN);
+            }
+            stream_get_contents(STDIN);
+            sleep(15);
+            PHP;
+        $command = 'exec '.escapeshellarg(\PHP_BINARY).' -r '.escapeshellarg($code).' '.escapeshellarg($pidFile).' -t';
+        $sendmailTransport = (new SendmailTransport($command))->setTimeout(1.5);
+
+        try {
+            [$mail, $envelope] = $this->defaultMailAndEnvelope();
+            $start = microtime(true);
+            $exception = null;
+            try {
+                $sendmailTransport->send($mail, $envelope);
+            } catch (TransportException $exception) {
+            }
+            $elapsed = microtime(true) - $start;
+
+            $this->assertInstanceOf(TransportException::class, $exception);
+            $this->assertStringContainsString('timed out.', $exception->getMessage());
+            $this->assertLessThan(5.0, $elapsed);
+            $this->assertProcessNotRunningOrZombie((int) file_get_contents($pidFile));
+        } finally {
+            @unlink($pidFile);
+        }
+    }
+
+    public function testNonInteractiveWriteTimeout()
+    {
+        $this->skipOnWindows();
+
+        $pidFile = tempnam(sys_get_temp_dir(), 'sf_mailer_pid_');
+        $code = 'file_put_contents($argv[1], (string) getmypid()); sleep(15);';
+        $command = 'exec '.escapeshellarg(\PHP_BINARY).' -r '.escapeshellarg($code).' '.escapeshellarg($pidFile).' -t';
+        $sendmailTransport = (new SendmailTransport($command))->setTimeout(1.5);
+
+        try {
+            [$mail, $envelope] = $this->defaultMailAndEnvelope();
+            $mail->text(str_repeat('a', 2097152));
+            $start = microtime(true);
+            $exception = null;
+            try {
+                $sendmailTransport->send($mail, $envelope);
+            } catch (TransportException $exception) {
+            }
+            $elapsed = microtime(true) - $start;
+
+            $this->assertInstanceOf(TransportException::class, $exception);
+            $this->assertStringContainsString('timed out.', $exception->getMessage());
+            $this->assertLessThan(5.0, $elapsed);
+            $this->assertProcessNotRunningOrZombie((int) file_get_contents($pidFile));
+        } finally {
+            @unlink($pidFile);
+        }
+    }
+
+    public function testNonInteractiveNormalSendWithTimeout()
+    {
+        $this->skipOnWindows();
+
+        [$mail, $envelope] = $this->defaultMailAndEnvelope();
+
+        $sendmailTransport = (new SendmailTransport(self::FAKE_SENDMAIL))->setTimeout(2.0);
+        $sendmailTransport->send($mail, $envelope);
+
+        $this->assertStringEqualsFile($this->argsPath, __DIR__.'/Fixtures/fake-sendmail.php -ffrom@mail.com -- recipient@mail.com');
+    }
+
+    public function testTimeoutUnsetBehaviorUnchanged()
+    {
+        $this->skipOnWindows();
+
+        [$mail, $envelope] = $this->defaultMailAndEnvelope();
+
+        $sendmailTransport = (new SendmailTransport(self::FAKE_SENDMAIL))->setTimeout(null);
+        $sendmailTransport->send($mail, $envelope);
+
+        $this->assertStringEqualsFile($this->argsPath, __DIR__.'/Fixtures/fake-sendmail.php -ffrom@mail.com -- recipient@mail.com');
+        $stream = new \ReflectionProperty(SendmailTransport::class, 'stream')->getValue($sendmailTransport);
+        $this->assertNull($stream->getTimeout());
+    }
+
+    private function assertProcessNotRunningOrZombie(int $pid): void
+    {
+        $this->assertGreaterThan(0, $pid);
+        $statPath = '/proc/'.$pid.'/stat';
+        if (file_exists($statPath)) {
+            $stat = (string) file_get_contents($statPath);
+            $this->assertDoesNotMatchRegularExpression('/\) Z /', $stat);
+            $this->fail(\sprintf('Process %d is still running.', $pid));
+        }
+        if (\function_exists('posix_kill')) {
+            $this->assertFalse(posix_kill($pid, 0));
+        }
     }
 
     private function skipOnWindows()

@@ -37,10 +37,7 @@ abstract class AbstractStream
     public function write(string $bytes, bool $debug = true): void
     {
         if ($debug) {
-            $timestamp = (new \DateTimeImmutable())->format('Y-m-d\TH:i:s.up');
-            foreach (explode("\n", trim($bytes)) as $line) {
-                $this->debug .= \sprintf("[%s] > %s\n", $timestamp, $line);
-            }
+            $this->recordDebugWrite($bytes);
         }
 
         $bytesToWrite = \strlen($bytes);
@@ -92,7 +89,7 @@ abstract class AbstractStream
             }
         }
 
-        $this->debug .= \sprintf('[%s] < %s', (new \DateTimeImmutable())->format('Y-m-d\TH:i:s.up'), $line);
+        $this->recordDebugRead($line);
 
         return $line;
     }
@@ -161,4 +158,17 @@ abstract class AbstractStream
     }
 
     abstract protected function getReadConnectionDescription(): string;
+
+    protected function recordDebugWrite(string $bytes): void
+    {
+        $timestamp = (new \DateTimeImmutable())->format('Y-m-d\TH:i:s.up');
+        foreach (explode("\n", trim($bytes)) as $line) {
+            $this->debug .= \sprintf("[%s] > %s\n", $timestamp, $line);
+        }
+    }
+
+    protected function recordDebugRead(string $line): void
+    {
+        $this->debug .= \sprintf('[%s] < %s', (new \DateTimeImmutable())->format('Y-m-d\TH:i:s.up'), $line);
+    }
 }

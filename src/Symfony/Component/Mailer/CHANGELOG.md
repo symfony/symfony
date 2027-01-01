@@ -9,6 +9,7 @@ CHANGELOG
  * Add the `unix_socket` DSN option to connect to an SMTP server through a Unix socket
  * Add `UnconfirmedDeliveryException`, thrown when an SMTP server doesn't reply after receiving a whole message
  * Add the `retry_unconfirmed` option to the `failover()` and `roundrobin()` DSNs, to not try the next transport when the previous one may have accepted the message
+ * Add DSN param `timeout` and `SendmailTransport::setTimeout()` to configure the timeout of `sendmail://` and `native://` transports
 
 8.2
 ---

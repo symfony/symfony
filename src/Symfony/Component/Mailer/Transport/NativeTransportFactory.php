@@ -11,6 +11,7 @@
 
 namespace Symfony\Component\Mailer\Transport;
 
+use Symfony\Component\Mailer\Exception\InvalidArgumentException;
 use Symfony\Component\Mailer\Exception\TransportException;
 use Symfony\Component\Mailer\Exception\UnsupportedSchemeException;
 use Symfony\Component\Mailer\Transport\Smtp\SmtpTransport;
@@ -29,8 +30,21 @@ final class NativeTransportFactory extends AbstractTransportFactory
             throw new UnsupportedSchemeException($dsn, 'native', $this->getSupportedSchemes());
         }
 
+        $timeout = null;
+        if (null !== ($rawTimeout = $dsn->getOption('timeout'))) {
+            if (!is_numeric($rawTimeout) || !is_finite((float) $rawTimeout) || (float) $rawTimeout <= 0) {
+                throw new InvalidArgumentException(\sprintf('The "timeout" option is not valid: it must be a positive number of seconds, "%s" given.', $rawTimeout));
+            }
+            $timeout = (float) $rawTimeout;
+        }
+
         if ($sendMailPath = ini_get('sendmail_path')) {
-            return new SendmailTransport($sendMailPath, $this->dispatcher, $this->logger);
+            $transport = new SendmailTransport($sendMailPath, $this->dispatcher, $this->logger);
+            if (null !== $timeout) {
+                $transport->setTimeout($timeout);
+            }
+
+            return $transport;
         }
 
         if ('\\' !== \DIRECTORY_SEPARATOR) {
@@ -49,6 +63,9 @@ final class NativeTransportFactory extends AbstractTransportFactory
         $socketStream = new SocketStream();
         $socketStream->setHost($host);
         $socketStream->setPort($port);
+        if (null !== $timeout) {
+            $socketStream->setTimeout($timeout);
+        }
         if (465 !== $port) {
             $socketStream->disableTls();
         }

@@ -807,6 +807,15 @@ b'])]
         self::prepareRequest('GET', 'foo', ['base_uri' => 'https://other.example.com/'], $defaults);
     }
 
+    public function testRequestBaseUriCanChangeThePathWithinTheDefaultOrigin()
+    {
+        $defaults = ['base_uri' => 'https://example.com:8443/v1/', 'auth_bearer' => 'token'] + HttpClientInterface::OPTIONS_DEFAULTS;
+        [$url, $options] = self::prepareRequest('GET', 'orders', ['base_uri' => 'https://example.com:8443/v2/'], $defaults);
+
+        $this->assertSame('https://example.com:8443/v2/orders', implode('', $url));
+        $this->assertSame(['Authorization: Bearer token'], $options['normalized_headers']['authorization']);
+    }
+
     #[DataProvider('provideUrlsOnTheOriginOfTheBaseUri')]
     public function testDefaultCredentialsSentToTheOriginOfTheBaseUri(string $baseUri, string $url, string $expectedUrl)
     {

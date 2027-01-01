@@ -183,10 +183,10 @@ trait HttpClientTrait
             unset($options['auth_basic'], $options['auth_bearer']);
 
             // Parse base URI
-            if (\is_string($baseUri = $options['base_uri'] ?? null)) {
+            $baseUri = $options['base_uri'] ?? null;
+            if (\is_string($baseUri)) {
                 $baseUri = self::parseUrl($baseUri);
             }
-            unset($options['base_uri']);
 
             // Validate and resolve URL
             $url = self::parseUrl($url, $options['query']);
@@ -203,8 +203,10 @@ trait HttpClientTrait
             }
 
             if ($defaultCredentials) {
-                self::checkDefaultCredentials($defaultCredentials, $url, $defaultOptions['base_uri'] ?? null);
+                $defaultBaseUri = $defaultOptions['base_uri'] ?? null;
+                self::checkDefaultCredentials($defaultCredentials, $url, $defaultBaseUri, $defaultBaseUri === ($options['base_uri'] ?? null) ? $baseUri : null);
             }
+            unset($options['base_uri']);
         }
 
         // Finalize normalization of options
@@ -1078,12 +1080,12 @@ trait HttpClientTrait
     /**
      * @param array<string, mixed> $credentials The credentials that a request gets from the default options, indexed by name
      */
-    private static function checkDefaultCredentials(array $credentials, array $url, mixed $defaultBaseUri): void
+    private static function checkDefaultCredentials(array $credentials, array $url, mixed $defaultBaseUri, ?array $parsedBaseUri = null): void
     {
         $getOrigin = static fn (array $url): ?string => isset($url['scheme'], $url['authority']) ? $url['scheme'].preg_replace('{^//.*@}', '//', $url['authority']) : null;
 
         $origin = $getOrigin($url);
-        $baseOrigin = \is_string($defaultBaseUri) ? $getOrigin(self::parseUrl($defaultBaseUri)) : null;
+        $baseOrigin = \is_string($defaultBaseUri) ? $getOrigin($parsedBaseUri ?? self::parseUrl($defaultBaseUri)) : null;
 
         if ($origin === $baseOrigin) {
             return;

@@ -184,6 +184,8 @@ class DOMCaster
             if ("\0" === ($k[0] ?? '')
                 || 'encoding' === $k && $dom instanceof \DOMEntity
                 || \in_array($k, ['actualEncoding', 'config', 'standalone', 'version'], true)
+                // reading them can crash PHP, see https://github.com/php/php-src/issues/25752
+                || \in_array($k, ['publicId', 'systemId'], true) && 'Dom\Notation' === $dom::class
             ) {
                 continue;
             }

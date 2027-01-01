@@ -210,6 +210,37 @@ class DOMCasterTest extends TestCase
         );
     }
 
+    #[RequiresPhp('>=8.4.0')]
+    public function testCastModernNamedNodeMap()
+    {
+        $doc = \Dom\HTMLDocument::createFromString('<!DOCTYPE html><a href="/about">About</a>');
+
+        $this->assertDumpMatchesFormat(<<<'EODUMP'
+            Dom\NamedNodeMap {%A
+              +length: 1
+              href: Dom\Attr {%A
+                +value: "/about"
+            %A}
+            EODUMP,
+            $doc->querySelector('a')->attributes
+        );
+    }
+
+    #[RequiresPhp('>=8.4.0')]
+    public function testCastModernDtdNamedNodeMap()
+    {
+        $doc = \Dom\XMLDocument::createFromString('<!DOCTYPE foo [<!ENTITY bar "baz">]><foo/>');
+
+        $this->assertDumpMatchesFormat(<<<'EODUMP'
+            Dom\DtdNamedNodeMap {%A
+              +length: 1
+              bar: Dom\Entity {%A
+            %A}
+            EODUMP,
+            $doc->doctype->entities
+        );
+    }
+
     public function testCastDocumentType()
     {
         $implementation = new \DOMImplementation();

@@ -5,6 +5,7 @@ CHANGELOG
 ---
 
  * Show the number of in-flight messages in `messenger:stats` for transports that provide it
+ * Add `--format=openmetrics` to `messenger:stats`
  * Add `--format=json` to `debug:messenger`
  * Add `ReleasableReceiverInterface` to let the worker give back to the transport the messages it fetched but did not start handling when it stops
  * Stop the worker gracefully on Ctrl+C and Ctrl+Break on Windows in `messenger:consume` and `messenger:failed:retry`

@@ -59,6 +59,7 @@ class StatsCommand extends Command
                 The <info>--format</info> option specifies the format of the command output:
 
                   <info>%command.invocation% --format=json</info>
+                  <info>%command.invocation% --format=openmetrics</info>
 
                 EOF
             )
@@ -78,6 +79,10 @@ class StatsCommand extends Command
         $transportNames = $this->transportNames;
         if ($input->getArgument('transport_names')) {
             $transportNames = $input->getArgument('transport_names');
+        }
+
+        if ('openmetrics' === $format) {
+            $transportNames = array_unique($transportNames);
         }
 
         $outputTable = [];
@@ -102,6 +107,7 @@ class StatsCommand extends Command
         match ($format) {
             'txt' => $this->outputText($io, $errorIo, $outputTable, $uncountableTransports),
             'json' => $this->outputJson($io, $outputTable, $uncountableTransports),
+            'openmetrics' => $this->outputOpenMetrics($output, $outputTable),
         };
 
         return 0;
@@ -140,12 +146,41 @@ class StatsCommand extends Command
         $io->writeln(json_encode($output, \JSON_PRETTY_PRINT | \JSON_INVALID_UTF8_SUBSTITUTE), OutputInterface::OUTPUT_RAW);
     }
 
+    private function outputOpenMetrics(OutputInterface $output, array $outputTable): void
+    {
+        $transports = [];
+        foreach ($outputTable as [$name, $stats]) {
+            if (!preg_match('//u', $name)) {
+                throw new InvalidArgumentException('Transport names must be valid UTF-8 for OpenMetrics output.');
+            }
+
+            $transports[strtr($name, ['\\' => '\\\\', '"' => '\\"', "\n" => '\n'])] = $stats;
+        }
+
+        foreach ([
+            'count' => 'symfony_messenger_messages_ready',
+            'delayed' => 'symfony_messenger_messages_delayed',
+            'in_flight' => 'symfony_messenger_messages_in_flight',
+            'oldest_ready_age' => 'symfony_messenger_oldest_message_age_seconds',
+        ] as $key => $metric) {
+            $samples = '';
+            foreach ($transports as $name => $stats) {
+                if (isset($stats[$key])) {
+                    $samples .= \sprintf("%s{transport=\"%s\"} %d\n", $metric, $name, $stats[$key]);
+                }
+            }
+
+            if ('' !== $samples) {
+                $output->write("# TYPE $metric gauge\n".$samples, false, OutputInterface::OUTPUT_RAW);
+            }
+        }
+
+        $output->write("# EOF\n", false, OutputInterface::OUTPUT_RAW);
+    }
+
     private function formatSupportsWarnings(string $format): bool
     {
-        return match ($format) {
-            'txt' => true,
-            'json' => false,
-        };
+        return 'txt' === $format;
     }
 
     public function complete(CompletionInput $input, CompletionSuggestions $suggestions): void
@@ -155,9 +190,9 @@ class StatsCommand extends Command
         }
     }
 
-    /** @return string[] */
+    /** @return list<'txt'|'json'|'openmetrics'> */
     private function getAvailableFormatOptions(): array
     {
-        return ['txt', 'json'];
+        return ['txt', 'json', 'openmetrics'];
     }
 }

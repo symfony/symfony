@@ -36,8 +36,11 @@ final class AzurePayloadConverter implements PayloadConverterInterface
 
     private function convertDeliveryEvent(array $data): MailerDeliveryEvent
     {
-        if (!\is_string($data['status'] ?? null) || !\is_string($data['recipient'] ?? null) || !\is_string($data['deliveryAttemptTimeStamp'] ?? null)) {
-            throw new ParseException('Payload is missing one of the "status", "recipient" or "deliveryAttemptTimeStamp" keys, or holds a non-string value for one of them.');
+        // Azure sends "deliveryAttemptTimestamp", its documentation says "deliveryAttemptTimeStamp"
+        $timestamp = $data['deliveryAttemptTimestamp'] ?? $data['deliveryAttemptTimeStamp'] ?? null;
+
+        if (!\is_string($data['status'] ?? null) || !\is_string($data['recipient'] ?? null) || !\is_string($timestamp)) {
+            throw new ParseException('Payload is missing one of the "status", "recipient" or "deliveryAttemptTimestamp" keys, or holds a non-string value for one of them.');
         }
 
         $name = match ($data['status']) {
@@ -56,7 +59,7 @@ final class AzurePayloadConverter implements PayloadConverterInterface
 
         $event->setRecipientEmail($data['recipient']);
 
-        $date = $this->parseDate($data['deliveryAttemptTimeStamp']);
+        $date = $this->parseDate($timestamp);
         $event->setDate($date);
 
         return $event;
@@ -64,8 +67,13 @@ final class AzurePayloadConverter implements PayloadConverterInterface
 
     private function convertEngagementEvent(array $data): MailerEngagementEvent
     {
-        if (!\is_string($data['engagementType'] ?? null) || !\is_string($data['recipient'] ?? null) || !\is_string($data['userActionTimeStamp'] ?? null)) {
-            throw new ParseException('Payload is missing one of the "engagementType", "recipient" or "userActionTimeStamp" keys, or holds a non-string value for one of them.');
+        // Azure sends "userActionTimestamp", its documentation says "userActionTimeStamp"
+        $timestamp = $data['userActionTimestamp'] ?? $data['userActionTimeStamp'] ?? null;
+        // there is no recipient when the email was sent to several ones
+        $recipient = $data['recipient'] ?? '';
+
+        if (!\is_string($data['engagementType'] ?? null) || !\is_string($recipient) || !\is_string($timestamp)) {
+            throw new ParseException('Payload is missing one of the "engagementType" or "userActionTimestamp" keys, or holds a non-string value for one of them or for "recipient".');
         }
 
         $name = match (strtolower($data['engagementType'])) {
@@ -76,9 +84,9 @@ final class AzurePayloadConverter implements PayloadConverterInterface
 
         $event = new MailerEngagementEvent($name, $data['messageId'], $data);
 
-        $event->setRecipientEmail($data['recipient']);
+        $event->setRecipientEmail($recipient);
 
-        $date = $this->parseDate($data['userActionTimeStamp']);
+        $date = $this->parseDate($timestamp);
         $event->setDate($date);
 
         return $event;

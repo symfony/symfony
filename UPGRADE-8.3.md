@@ -348,6 +348,15 @@ Serializer
    instead of being written as they are. Values that don't match this type throw a `NotNormalizableValueException`, unless the
    `disable_type_enforcement` context option is `true`. Callbacks that are registered for such a path now get the denormalized value
 
+Translation
+-----------
+
+ * Messages with two plural forms, like `%count% item|%count% items`, now use the second form in 55 more languages,
+   for example Romansh, Swiss German, Tagalog and Xhosa. Before, the first form was used for all numbers.
+   In these languages, a message that has intervals and only one plural form, like `{0} no items|{1} one item|%count% items`,
+   now throws an exception when the second form is needed, as it does in English. Add this form to the message or use
+   an interval for it: `{0} no items|{1} one item|]1,Inf] %count% items`
+
 Validator
 ---------
 

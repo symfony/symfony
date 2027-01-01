@@ -129,6 +129,8 @@ class PoFileDumperTest extends TestCase
         return [
             'english-like (two forms)' => ['en', 'nplurals=2; plural=(n != 1);'],
             'french-like (two forms, n > 1)' => ['fr', 'nplurals=2; plural=(n > 1);'],
+            'romansh (two forms)' => ['rm', 'nplurals=2; plural=(n != 1);'],
+            'tagalog (two forms, n > 1)' => ['tl', 'nplurals=2; plural=(n > 1);'],
             'russian-like (three forms)' => ['ru', 'nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);'],
             'czech-like (three forms)' => ['cs', 'nplurals=3; plural=(n==1 ? 0 : n>=2 && n<=4 ? 1 : 2);'],
             'irish (three forms)' => ['ga', 'nplurals=3; plural=(n==1 ? 0 : n==2 ? 1 : 2);'],

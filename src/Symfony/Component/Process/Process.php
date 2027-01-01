@@ -354,6 +354,10 @@ class Process implements \IteratorAggregate
             $commandline = $this->replacePlaceholders($commandline, $env);
         }
 
+        if ('\\' !== \DIRECTORY_SEPARATOR && ($this->options['stop_children'] ?? false)) {
+            $commandline = self::createProcessGroup($commandline);
+        }
+
         if ('\\' === \DIRECTORY_SEPARATOR) {
             $commandline = $this->prepareWindowsCommandLine($commandline, $env);
         } elseif ($this->isSigchildEnabled()) {
@@ -1026,8 +1030,16 @@ class Process implements \IteratorAggregate
     {
         $timeoutMicro = microtime(true) + $timeout;
         if ($this->isRunning()) {
+            $group = null;
+            if ('\\' !== \DIRECTORY_SEPARATOR && ($this->options['stop_children'] ?? false)) {
+                $pid = $this->processInformation['pid'];
+                if (1 < $pid && $pid === @posix_getpgid($pid)) {
+                    $group = $pid;
+                }
+            }
+
             // given SIGTERM may not be defined and that "proc_terminate" uses the constant value and not the constant itself, we use the same here
-            $this->doSignal(15, false);
+            $this->doSignal(15, false, $group);
             do {
                 usleep(1000);
             } while ($this->isRunning() && microtime(true) < $timeoutMicro);
@@ -1035,7 +1047,16 @@ class Process implements \IteratorAggregate
             if ($this->isRunning()) {
                 // Avoid exception here: process is supposed to be running, but it might have stopped just
                 // after this line. In any case, let's silently discard the error, we cannot do anything.
-                $this->doSignal($signal ?: 9, false);
+                $this->doSignal($signal ?: 9, false, $group);
+            } elseif (null !== $group) {
+                // Descendants can outlive the leader. Stop waiting if its PID has been reused.
+                while (@posix_kill(-$group, 0) && false === @posix_getpgid($group)) {
+                    if (microtime(true) >= $timeoutMicro) {
+                        @posix_kill(-$group, $signal ?: 9);
+                        break;
+                    }
+                    usleep(1000);
+                }
             }
         }
 
@@ -1374,12 +1395,16 @@ class Process implements \IteratorAggregate
     }
 
     /**
-     * Defines options to pass to the underlying proc_open().
+     * Defines options for starting and stopping the process.
      *
      * @see https://php.net/proc_open for the options supported by PHP.
      *
      * Enabling the "create_new_console" option allows a subprocess to continue
-     * to run after the main process exited, on both Windows and *nix
+     * to run after the main process exited, on both Windows and *nix.
+     *
+     * On Unix, "stop_children" starts the command in its own session so stop() also signals descendants in its process group.
+     * This requires POSIX and either setsid or PHP CLI with built-in POSIX and PCNTL support.
+     * Windows already terminates the process tree by default.
      */
     public function setOptions(array $options): void
     {
@@ -1388,7 +1413,7 @@ class Process implements \IteratorAggregate
         }
 
         $defaultOptions = $this->options;
-        $existingOptions = ['blocking_pipes', 'create_process_group', 'create_new_console'];
+        $existingOptions = ['blocking_pipes', 'create_process_group', 'create_new_console', 'stop_children'];
 
         foreach ($options as $key => $value) {
             if (!\in_array($key, $existingOptions)) {
@@ -1659,14 +1684,14 @@ class Process implements \IteratorAggregate
      * @throws RuntimeException In case --enable-sigchild is activated and the process can't be killed
      * @throws RuntimeException In case of failure
      */
-    private function doSignal(int $signal, bool $throwException): bool
+    private function doSignal(int $signal, bool $throwException, ?int $group = null): bool
     {
         // Signal seems to be send when sigchild is enable, this allow blocking the signal correctly in this case
         if ($this->isSigchildEnabled() && \in_array($signal, $this->ignoredSignals)) {
             return false;
         }
 
-        if (null === $pid = $this->getPid()) {
+        if (null === ($pid = $group ?? $this->getPid())) {
             if ($throwException) {
                 throw new LogicException('Cannot send signal on a non running process.');
             }
@@ -1684,7 +1709,9 @@ class Process implements \IteratorAggregate
                 return false;
             }
         } else {
-            if (!$this->isSigchildEnabled()) {
+            if (null !== $group) {
+                $ok = @posix_kill(-$group, $signal);
+            } elseif (!$this->isSigchildEnabled()) {
                 $ok = @proc_terminate($this->process, $signal);
             } elseif (\function_exists('posix_kill')) {
                 $ok = @posix_kill($pid, $signal);
@@ -1706,6 +1733,55 @@ class Process implements \IteratorAggregate
         $this->fallbackStatus['termsig'] = $signal;
 
         return true;
+    }
+
+    /**
+     * @param string|list<string> $commandline
+     *
+     * @return list<string>
+     */
+    private static function createProcessGroup(string|array $commandline): array
+    {
+        if (!\function_exists('posix_kill') || !\function_exists('posix_getpgid')) {
+            throw new LogicException('The "stop_children" option requires the POSIX extension on Unix.');
+        }
+
+        if (\is_string($commandline)) {
+            $commandline = ['/bin/sh', '-c', $commandline];
+        }
+
+        foreach (['/usr/bin/setsid', '/bin/setsid'] as $setsid) {
+            if (@is_executable($setsid)) {
+                return [$setsid, '--', ...$commandline];
+            }
+        }
+
+        // macOS has no setsid executable. Replace the launcher to keep the PID returned by proc_open().
+        if (!\in_array(\PHP_SAPI, ['cli', 'cli-server'], true) || !\function_exists('posix_setsid') || !\function_exists('pcntl_exec')) {
+            throw new LogicException('The "stop_children" option requires setsid or PHP CLI with the PCNTL and POSIX extensions.');
+        }
+
+        return [\PHP_BINARY, '-n', '-r', <<<'PHP'
+            if (-1 === posix_setsid()) {
+                exit(1);
+            }
+            $command = $argv[1];
+            if (!str_contains($command, '/')) {
+                $searchPath = getenv('PATH');
+                foreach (explode(':', false === $searchPath ? '/usr/bin:/bin' : $searchPath) as $dir) {
+                    $path = ('' === $dir ? '.' : $dir).'/'.$command;
+                    if (is_file($path) && is_executable($path)) {
+                        $command = $path;
+                        break;
+                    }
+                }
+                if (!str_contains($command, '/')) {
+                    exit(127);
+                }
+            }
+            pcntl_exec($command, array_slice($argv, 2));
+            exit(126);
+            PHP, '--', ...$commandline];
     }
 
     /**

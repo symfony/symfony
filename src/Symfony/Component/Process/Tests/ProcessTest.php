@@ -1172,6 +1172,119 @@ class ProcessTest extends TestCase
         $this->assertFalse($process->isRunning());
     }
 
+    #[RequiresPhpExtension('posix')]
+    #[RequiresPhpExtension('pcntl')]
+    #[TestWith([false])]
+    #[TestWith([true])]
+    public function testStopChildrenStopsDescendantsEvenIfTheParentExitsFirst(bool $ignoreTerm)
+    {
+        $lock = tmpfile();
+        $process = $this->getProcess([self::$phpBin, '-r', <<<'PHP'
+            if (pcntl_fork()) {
+                sleep(10);
+                exit;
+            }
+            if (pcntl_fork()) {
+                sleep(10);
+                exit;
+            }
+            if ($argv[2]) {
+                pcntl_signal(SIGTERM, SIG_IGN);
+            }
+            flock($lock = fopen($argv[1], 'r+'), LOCK_EX);
+            echo 'ready';
+            sleep(10);
+            PHP, stream_get_meta_data($lock)['uri'], (int) $ignoreTerm]);
+        $process->setOptions(['stop_children' => true]);
+        $process->start();
+        $this->assertTrue($process->waitUntil(static fn ($type, $output) => str_contains($output, 'ready')), $process->getErrorOutput());
+        $this->assertFalse(flock($lock, \LOCK_EX | \LOCK_NB));
+        $this->assertSame($process->getPid(), posix_getpgid($process->getPid()));
+        $this->assertNotSame(posix_getpgrp(), $process->getPid());
+
+        $process->stop(0.1);
+        $deadline = microtime(true) + 2;
+        while (!flock($lock, \LOCK_EX | \LOCK_NB) && microtime(true) < $deadline) {
+            usleep(1000);
+        }
+
+        $this->assertTrue(flock($lock, \LOCK_EX | \LOCK_NB));
+        $this->assertFalse($process->isRunning());
+    }
+
+    #[RequiresPhpExtension('posix')]
+    #[RequiresPhpExtension('pcntl')]
+    public function testStopChildrenUsesTheFinalSignalAfterTheParentExits()
+    {
+        $file = tmpfile();
+        $process = $this->getProcess([self::$phpBin, '-r', <<<'PHP'
+            if (pcntl_fork()) {
+                sleep(10);
+                exit;
+            }
+            pcntl_async_signals(true);
+            pcntl_signal(SIGTERM, SIG_IGN);
+            pcntl_signal(SIGUSR1, static function () use ($argv) {
+                file_put_contents($argv[1], 'stopped');
+                exit;
+            });
+            echo 'ready';
+            sleep(10);
+            PHP, stream_get_meta_data($file)['uri']]);
+        $process->setOptions(['stop_children' => true]);
+        $process->start();
+        $this->assertTrue($process->waitUntil(static fn ($type, $output) => str_contains($output, 'ready')));
+
+        $process->stop(0.1, \SIGUSR1);
+        $deadline = microtime(true) + 2;
+        while (!fstat($file)['size'] && microtime(true) < $deadline) {
+            usleep(1000);
+        }
+
+        $this->assertSame('stopped', stream_get_contents($file));
+    }
+
+    #[RequiresPhpExtension('posix')]
+    public function testStopChildrenOnlyAffectsTheSelectedGroup()
+    {
+        $sibling = $this->getProcessForCode('echo "ready"; sleep(10);');
+        $sibling->start();
+        $this->assertTrue($sibling->waitUntil(static fn ($type, $output) => str_contains($output, 'ready')));
+        $this->assertSame(posix_getpgrp(), posix_getpgid($sibling->getPid()));
+
+        $process = new Process([self::$phpBin, '-r', 'echo "ready"; sleep(10);']);
+        $process->setOptions(['stop_children' => true]);
+        $process->start();
+        $this->assertTrue($process->waitUntil(static fn ($type, $output) => str_contains($output, 'ready')));
+        $process->stop(0);
+
+        $this->assertTrue($sibling->isRunning());
+    }
+
+    #[RequiresPhpExtension('posix')]
+    public function testStopChildrenPreservesArgumentsAndInput()
+    {
+        $argument = 'a "$b" ; *';
+        $process = $this->getProcess([basename(self::$phpBin), '-r', 'echo $argv[1], stream_get_contents(STDIN);', $argument], null, ['PATH' => \dirname(self::$phpBin)], 'input');
+        $process->setOptions(['stop_children' => true]);
+        $process->mustRun();
+
+        $this->assertSame($argument.'input', $process->getOutput());
+    }
+
+    #[RequiresPhpExtension('posix')]
+    public function testStopChildrenWithShellCommand()
+    {
+        $process = Process::fromShellCommandline('printf "%s" "$$"; exec sleep 10');
+        $process->setOptions(['stop_children' => true]);
+        $process->start();
+        $this->assertTrue($process->waitUntil(static fn ($type, $output) => '' !== $output));
+        $this->assertSame($process->getPid(), (int) $process->getOutput());
+        $this->assertSame($process->getPid(), posix_getpgid($process->getPid()));
+        $process->stop(0);
+        $this->assertFalse($process->isRunning());
+    }
+
     public function testStopDoesNotThrowAfterBrokenPipe()
     {
         if ('\\' === \DIRECTORY_SEPARATOR) {

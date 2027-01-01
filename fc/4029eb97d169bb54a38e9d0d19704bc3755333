@@ -1,0 +1,7 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2027-01-01T18:29:09Z
+
+You're right, and PHPStan reports the same error. I checked that your change fixes this one too.
+
+I changed the target branch to 8.3. Doc comment types can change what static analyzers report in existing apps, so we don't handle them as bug fixes.

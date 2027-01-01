@@ -17,7 +17,7 @@ use Symfony\Component\HttpFoundation\Exception\UnexpectedValueException;
 /**
  * InputBag is a container for user input values such as $_GET, $_POST, $_REQUEST, and $_COOKIE.
  *
- * @template TInput of string|int|float|bool|null
+ * @template-covariant TInput of string|int|float|bool|null
  *
  * @author Saif Eddin Gmati <azjezz@protonmail.com>
  */

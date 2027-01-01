@@ -304,7 +304,8 @@ trait HttpClientTrait
             }
         }
 
-        if ($allowExtraOptions || !$defaultOptions) {
+        // The union above contains every default key and always includes normalized_headers.
+        if ($allowExtraOptions || !$defaultOptions || \count($options) === \count($defaultOptions) + (int) !\array_key_exists('normalized_headers', $defaultOptions)) {
             return $options;
         }
 

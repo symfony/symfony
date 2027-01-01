@@ -831,6 +831,14 @@ b'])]
         yield ['http://example.com:8080/api/', 'http://example.com:8080/users', 'http://example.com:8080/users'];
     }
 
+    public function testExplicitNullCredentialsOverrideDefaults()
+    {
+        $defaults = ['auth_basic' => 'user:pass', 'headers' => ['Cookie' => 'id=1']] + HttpClientInterface::OPTIONS_DEFAULTS;
+        [, $options] = self::prepareRequest('GET', 'https://example.com/', ['auth_basic' => null, 'headers' => ['cookie' => null]], $defaults);
+
+        $this->assertSame(['Accept: */*'], $options['headers']);
+    }
+
     public function testCredentialsGivenPerRequest()
     {
         [, $options] = self::prepareRequest('GET', 'https://example.com/', ['auth_bearer' => 'foo', 'headers' => ['Cookie' => 'foo=bar']], HttpClientInterface::OPTIONS_DEFAULTS);

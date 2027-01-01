@@ -12,13 +12,17 @@
 namespace Symfony\Component\Messenger\Tests\Middleware;
 
 use Symfony\Component\DependencyInjection\Container;
+use Symfony\Component\Lock\LockFactory;
+use Symfony\Component\Lock\Store\InMemoryStore;
 use Symfony\Component\Messenger\Envelope;
 use Symfony\Component\Messenger\Exception\TransportException;
 use Symfony\Component\Messenger\Handler\HandlersLocator;
 use Symfony\Component\Messenger\MessageBus;
+use Symfony\Component\Messenger\Middleware\DeduplicateMiddleware;
 use Symfony\Component\Messenger\Middleware\HandleMessageMiddleware;
 use Symfony\Component\Messenger\Middleware\MessageRateLimitMiddleware;
 use Symfony\Component\Messenger\Stamp\AckStamp;
+use Symfony\Component\Messenger\Stamp\DeduplicateStamp;
 use Symfony\Component\Messenger\Stamp\DelayStamp;
 use Symfony\Component\Messenger\Stamp\FlushBatchHandlersStamp;
 use Symfony\Component\Messenger\Stamp\ReceivedStamp;
@@ -60,7 +64,33 @@ final class MessageRateLimitMiddlewareTest extends MiddlewareTestCase
         $this->assertCount(1, $deferred->all(DelayStamp::class));
         $this->assertGreaterThan(0, $deferred->last(DelayStamp::class)->getDelay());
         $this->assertNull($deferred->last(AckStamp::class));
-        $this->assertNull($deferred->last(RedeliveryStamp::class));
+        $this->assertSame(0, $deferred->last(RedeliveryStamp::class)->getRetryCount());
+    }
+
+    public function testDeferringPreservesRetryHistoryAndTheDeduplicationLock()
+    {
+        $senders = new Container();
+        $senders->set('api', $transport = new InMemoryTransport());
+        $factory = $this->createFactory();
+        $factory->create('a')->consume();
+        $locks = new LockFactory(new InMemoryStore());
+        $stamp = new DeduplicateStamp('a', 7200);
+        $lock = $locks->createLockFromKey($stamp->getKey(), 7200, false);
+        $this->assertTrue($lock->acquire());
+
+        $bus = new MessageBus([
+            new DeduplicateMiddleware($locks),
+            new MessageRateLimitMiddleware($factory, static fn () => 'a', $senders),
+        ]);
+        $retry = new RedeliveryStamp(2);
+        $bus->dispatch(new DummyMessage('a'), [new ReceivedStamp('api'), $stamp, $retry]);
+
+        $this->assertSame([$retry], $transport->getSent()[0]->all(RedeliveryStamp::class));
+        $this->assertTrue($lock->isAcquired());
+
+        $factory->create('a')->reset();
+        $bus->dispatch($transport->getSent()[0]);
+        $this->assertFalse($lock->isAcquired());
     }
 
     public function testDispatchFlushAndUnmatchedMessagesAreIgnored()

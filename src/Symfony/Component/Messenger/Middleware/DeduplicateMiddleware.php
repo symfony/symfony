@@ -37,6 +37,7 @@ final class DeduplicateMiddleware implements MiddlewareInterface
 
         $lock = null;
         $isStoredInOutbox = false;
+        $sentStamp = $envelope->last(SentStamp::class);
         $receivedStamp = $envelope->last(ReceivedStamp::class);
         $isReceived = null !== $receivedStamp;
         $isRedispatch = $isReceived && null !== $envelope->last(RedispatchStamp::class) && $envelope->last(TrustStamp::class)?->isTrusted();
@@ -91,7 +92,7 @@ final class DeduplicateMiddleware implements MiddlewareInterface
             }
         } elseif ($lock && $envelope->last(HandledStamp::class) && !$envelope->last(SentStamp::class)) {
             $lock->release();
-        } elseif ($envelope->last(ReceivedStamp::class) && !$stamp->onlyDeduplicateInQueue()) {
+        } elseif ($envelope->last(ReceivedStamp::class) && !$stamp->onlyDeduplicateInQueue() && $sentStamp === $envelope->last(SentStamp::class)) {
             $this->lockFactory->createLockFromKey($stamp->getKey())->release();
         }
 

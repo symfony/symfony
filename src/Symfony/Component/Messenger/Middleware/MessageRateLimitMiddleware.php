@@ -18,6 +18,8 @@ use Symfony\Component\Messenger\Stamp\ConsumedByWorkerStamp;
 use Symfony\Component\Messenger\Stamp\DelayStamp;
 use Symfony\Component\Messenger\Stamp\FlushBatchHandlersStamp;
 use Symfony\Component\Messenger\Stamp\ReceivedStamp;
+use Symfony\Component\Messenger\Stamp\RedeliveryStamp;
+use Symfony\Component\Messenger\Stamp\SentStamp;
 use Symfony\Component\Messenger\Stamp\TransportMessageIdStamp;
 use Symfony\Component\Messenger\Transport\Sender\SenderInterface;
 use Symfony\Component\RateLimiter\RateLimiterFactoryInterface;
@@ -59,16 +61,23 @@ final class MessageRateLimitMiddleware implements MiddlewareInterface
         $delay = DelayStamp::delayUntil($limit->getRetryAfter());
         /** @var SenderInterface $sender */
         $sender = $this->senders->get($name);
-        $sender->send($envelope
+        $deferred = $envelope
             ->withoutAll(AckStamp::class)
             ->withoutAll(ConsumedByWorkerStamp::class)
             ->withoutAll(ReceivedStamp::class)
             ->withoutAll(TransportMessageIdStamp::class)
             ->withoutAll(DelayStamp::class)
             ->with($received, $delay->getDelay() > 0 ? $delay : new DelayStamp(1))
-        );
+        ;
+
+        // Senders use this stamp to route back to the original queue, even on the first deferral.
+        if (!$deferred->last(RedeliveryStamp::class)) {
+            $deferred = $deferred->with(new RedeliveryStamp(0));
+        }
+
+        $sender->send($deferred);
 
         // The worker must acknowledge the original delivery, not the delayed copy.
-        return $envelope;
+        return $envelope->with(new SentStamp($sender::class, $name));
     }
 }

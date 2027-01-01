@@ -99,4 +99,16 @@ class MimeTypesTest extends AbstractMimeTypeGuesserTestCase
         $this->assertContains($mime, ['application/csv', 'text/csv']);
         $this->assertSame(['csv'], $mt->getExtensions($mime));
     }
+
+    public function testFontTypes()
+    {
+        $mt = new MimeTypes();
+
+        $this->assertSame(['ttf', 'otf'], $mt->getExtensions('font/sfnt'));
+        $this->assertSame(['otf'], $mt->getExtensions('application/vnd.ms-opentype'));
+        $this->assertContains('font/sfnt', $mt->getMimeTypes('ttf'));
+        $this->assertContains('font/sfnt', $mt->getMimeTypes('otf'));
+        $this->assertContains('application/vnd.ms-opentype', $mt->getMimeTypes('otf'));
+        $this->assertSame('font/otf', $mt->getMimeTypes('otf')[0]);
+    }
 }

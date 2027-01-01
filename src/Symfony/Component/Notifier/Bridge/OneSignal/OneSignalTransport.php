@@ -86,10 +86,10 @@ final class OneSignalTransport extends AbstractTransport
         $options['headings'] ??= ['en' => $message->getSubject()];
         $options['contents'] ??= ['en' => $message->getContent()];
 
-        $response = $this->client->request('POST', 'https://'.$this->getEndpoint().'/api/v1/notifications', [
+        $response = $this->client->request('POST', 'https://'.$this->getEndpoint().($this->isLegacyApiKey() ? '/api/v1' : '').'/notifications', [
             'headers' => [
                 'Accept' => 'application/json',
-                'Authorization' => 'Basic '.$this->apiKey,
+                'Authorization' => ($this->isLegacyApiKey() ? 'Basic ' : 'Key ').$this->apiKey,
             ],
             'json' => $options,
         ]);
@@ -114,5 +114,21 @@ final class OneSignalTransport extends AbstractTransport
         $sentMessage->setMessageId($result['id']);
 
         return $sentMessage;
+    }
+
+    protected function getDefaultHost(): string
+    {
+        return $this->isLegacyApiKey() ? parent::getDefaultHost() : 'api.onesignal.com';
+    }
+
+    /**
+     * Legacy keys cannot be created anymore, the keys that replace them go with another URL and another authorization scheme.
+     *
+     * @see https://documentation.onesignal.com/docs/en/keys-and-ids#migrating-from-legacy-api-keys
+     * @see https://documentation.onesignal.com/reference/quick-start-api-guide#authentication
+     */
+    private function isLegacyApiKey(): bool
+    {
+        return !str_starts_with($this->apiKey, 'os_v2_');
     }
 }

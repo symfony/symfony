@@ -80,6 +80,11 @@ class ExecutionContext implements ExecutionContextInterface
     private ?array $cascadedGroups = null;
 
     /**
+     * @var string[]|null The groups selected by "*" below a restricted Valid constraint
+     */
+    private ?array $wildcardGroups = null;
+
+    /**
      * Stores which objects have been validated in which group.
      *
      * @var bool[][]
@@ -162,6 +167,14 @@ class ExecutionContext implements ExecutionContextInterface
     public function setCascadedGroups(?array $cascadedGroups): void
     {
         $this->cascadedGroups = $cascadedGroups;
+    }
+
+    /**
+     * @param string[]|null $groups
+     */
+    public function setWildcardGroups(?array $groups): void
+    {
+        $this->wildcardGroups = $groups;
     }
 
     public function addViolation(string|\Stringable $message, array $parameters = []): void
@@ -247,6 +260,14 @@ class ExecutionContext implements ExecutionContextInterface
     public function getCascadedGroups(): ?array
     {
         return $this->cascadedGroups;
+    }
+
+    /**
+     * @return string[]|null
+     */
+    public function getWildcardGroups(): ?array
+    {
+        return $this->wildcardGroups;
     }
 
     public function getClassName(): ?string

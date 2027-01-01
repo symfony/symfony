@@ -102,6 +102,26 @@ class FormValidatorFunctionalTest extends TestCase
         $this->assertSame('data', $violations[0]->getPropertyPath());
     }
 
+    public function testValidateAllGroupsChecksDataAndFieldConstraints()
+    {
+        $form = $this->formFactory->create(FormType::class, new Foo(), ['validation_groups' => ['first', '*']]);
+        $form->add('bar', TextType::class, [
+            'constraints' => [
+                new NotBlank(groups: ['first', 'second']),
+                new NotBlank(groups: ['other']),
+                new NotBlank(groups: []),
+            ],
+        ]);
+        $form->submit(['bar' => '']);
+
+        $violations = $this->validator->validate($form);
+
+        $this->assertCount(3, $violations);
+        $this->assertSame('data.bar', $violations[0]->getPropertyPath());
+        $this->assertSame('children[bar].data', $violations[1]->getPropertyPath());
+        $this->assertSame('children[bar].data', $violations[2]->getPropertyPath());
+    }
+
     public function testCompositeConstraintValidatedInEachGroup()
     {
         $form = $this->formFactory->create(FormType::class, null, [

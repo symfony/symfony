@@ -13,6 +13,7 @@ namespace Symfony\Component\Validator\Constraints;
 
 use Symfony\Component\Validator\Constraint;
 use Symfony\Component\Validator\ConstraintValidator;
+use Symfony\Component\Validator\Context\ExecutionContext;
 use Symfony\Component\Validator\Exception\UnexpectedTypeException;
 
 /**
@@ -30,14 +31,30 @@ class ValidValidator extends ConstraintValidator
             return;
         }
 
-        $groups = $this->context->getGroup();
-        if ('*' === $groups && $constraint->restrictGroups && null !== $constraint->groups) {
-            $groups = $constraint->groups;
+        $context = $this->context;
+        $validator = $context->getValidator()->inContext($context);
+        $traversal = $constraint->traverse ? null : new Valid(traverse: false);
+        $group = $context->getGroup();
+
+        if ('*' !== $group || !$constraint->restrictGroups || null === $constraint->groups) {
+            $validator->validate($value, $traversal, $group);
+
+            return;
         }
 
-        $this->context
-            ->getValidator()
-            ->inContext($this->context)
-            ->validate($value, $constraint->traverse ? null : new Valid(traverse: false), $groups);
+        if (!$context instanceof ExecutionContext) {
+            $validator->validate($value, $traversal, $constraint->groups);
+
+            return;
+        }
+
+        $previousGroups = $context->getWildcardGroups();
+        $context->setWildcardGroups(null === $previousGroups ? $constraint->groups : array_intersect($previousGroups, $constraint->groups));
+
+        try {
+            $validator->validate($value, $traversal, '*');
+        } finally {
+            $context->setWildcardGroups($previousGroups);
+        }
     }
 }

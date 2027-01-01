@@ -1,6 +1,11 @@
 CHANGELOG
 =========
 
+9.0
+---
+
+ * Allow `*` in the `validation_groups` option to validate all groups on both the data and the form fields
+
 8.3
 ---
 

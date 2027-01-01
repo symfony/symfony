@@ -1250,6 +1250,97 @@ class RecursiveValidatorTest extends TestCase
         yield 'unrestricted' => [false, 2];
     }
 
+    public function testValidateAllGroupsChecksRestrictedAlternativesTogether()
+    {
+        $entity = new Entity();
+        $entity->reference = new Reference();
+        $this->metadata->addPropertyConstraint('reference', new Valid(groups: ['first', 'second']));
+        $this->referenceMetadata->addPropertyConstraint('value', new AtLeastOneOf([
+            new IsTrue(groups: ['first']),
+            new IsFalse(groups: ['second']),
+            new NotNull(groups: ['other']),
+        ]));
+
+        $entity->reference->value = false;
+        $this->assertCount(0, $this->validate($entity, null, '*'));
+
+        $entity->reference->value = 'invalid';
+        $this->assertCount(1, $this->validate($entity, null, '*'));
+    }
+
+    public function testValidateAllGroupsChecksRestrictedCollectionOnce()
+    {
+        $entity = new Entity();
+        $entity->reference = new Reference();
+        $entity->reference->value = [''];
+        $this->metadata->addPropertyConstraint('reference', new Valid(groups: ['first', 'second']));
+        $this->referenceMetadata->addPropertyConstraint('value', new All([
+            new NotBlank(groups: ['first', 'second']),
+            new NotBlank(groups: ['other']),
+        ]));
+
+        $violations = $this->validate($entity, null, '*');
+
+        $this->assertCount(1, $violations);
+        $this->assertSame('reference.value[0]', $violations[0]->getPropertyPath());
+    }
+
+    public function testValidateAllGroupsSkipsRestrictedChildGroupSequence()
+    {
+        $entity = new Entity();
+        $entity->reference = new Reference();
+        $this->metadata->addPropertyConstraint('reference', new Valid(groups: ['Default']));
+        $this->referenceMetadata->setGroupSequence(['Reference', 'other']);
+        $this->referenceMetadata->addPropertyConstraint('value', new NotNull(groups: ['other']));
+
+        $this->assertCount(1, $this->validate($entity));
+        $this->assertCount(0, $this->validate($entity, null, '*'));
+    }
+
+    public function testValidateAllGroupsIntersectsNestedRestrictions()
+    {
+        $entity = new Entity();
+        $entity->reference = new Reference();
+        $entity->reference->value = new Entity();
+        $this->metadata->addPropertyConstraint('reference', new Valid(groups: ['first', 'second']));
+        $this->referenceMetadata->addPropertyConstraint('value', new Valid(groups: ['second', 'third']));
+        $this->metadata->addPropertyConstraint('firstName', new NotNull(groups: ['second']));
+        $this->metadata->addPropertyConstraint('lastName', new NotBlank(groups: ['third']));
+
+        $violations = $this->validateProperty($entity, 'reference', '*');
+
+        $this->assertCount(1, $violations);
+        $this->assertSame('reference.value.firstName', $violations[0]->getPropertyPath());
+    }
+
+    public function testValidateAllGroupsChecksCascadeTriggerWithinRestriction()
+    {
+        $entity = new Entity();
+        $entity->reference = new Reference();
+        $entity->reference->value = new Entity();
+        $this->metadata->addPropertyConstraint('reference', new Valid(groups: ['first']));
+        $this->referenceMetadata->addPropertyConstraint('value', new Valid(groups: ['other'], restrictGroups: false));
+        $this->metadata->addPropertyConstraint('firstName', new NotNull(groups: ['first']));
+
+        $this->assertCount(0, $this->validateProperty($entity, 'reference', '*'));
+    }
+
+    public function testValidateAllGroupsAppliesRestrictionsPerReference()
+    {
+        $entity = new Entity();
+        $entity->reference = $entity->reference2 = new Reference();
+        $this->metadata->addPropertyConstraint('reference', new Valid(groups: ['first']));
+        $this->metadata->addPropertyConstraint('reference2', new Valid(groups: ['second']));
+        $this->referenceMetadata->addPropertyConstraint('value', new NotNull(groups: ['first']));
+        $this->referenceMetadata->addPropertyConstraint('value', new NotBlank(groups: ['second']));
+
+        $violations = $this->validate($entity, null, '*');
+
+        $this->assertCount(2, $violations);
+        $this->assertSame('reference.value', $violations[0]->getPropertyPath());
+        $this->assertSame('reference2.value', $violations[1]->getPropertyPath());
+    }
+
     public function testValidateAllGroupsChecksNestedAlternatives()
     {
         $constraint = new AtLeastOneOf([

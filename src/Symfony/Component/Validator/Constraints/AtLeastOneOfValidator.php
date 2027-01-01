@@ -13,6 +13,7 @@ namespace Symfony\Component\Validator\Constraints;
 
 use Symfony\Component\Validator\Constraint;
 use Symfony\Component\Validator\ConstraintValidator;
+use Symfony\Component\Validator\Context\ExecutionContext;
 use Symfony\Component\Validator\Exception\UnexpectedTypeException;
 
 /**
@@ -35,8 +36,13 @@ class AtLeastOneOfValidator extends ConstraintValidator
         $messages = [(string) $baseViolations->get(\count($baseViolations) - 1)->getMessage()];
 
         $group = $this->context->getGroup();
+        $groups = [$group];
+        if ('*' === $group) {
+            $groups = $this->context instanceof ExecutionContext ? $this->context->getWildcardGroups() : null;
+        }
+
         foreach ($constraint->constraints as $key => $item) {
-            if ([] === $item->groups || ('*' !== $group && !\in_array($group, $item->groups, true))) {
+            if ([] === $item->groups || (null !== $groups && !array_intersect($groups, $item->groups))) {
                 continue;
             }
 

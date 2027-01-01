@@ -119,6 +119,7 @@ class FormValidator extends ConstraintValidator
                     $validator->atPath('data')->validate($data, null, $groups);
                 }
 
+                $allGroups = false !== $groups && \in_array('*', $groups, true);
                 $groupedConstraints = [];
 
                 foreach ($constraints as $constraint) {
@@ -127,6 +128,12 @@ class FormValidator extends ConstraintValidator
                         if (\is_object($data) || \is_array($data)) {
                             $validator->atPath('data')->validate($data, $constraint, $groups);
                         }
+
+                        continue;
+                    }
+
+                    if ($allGroups) {
+                        $groupedConstraints['*'][] = $constraint;
 
                         continue;
                     }

@@ -455,8 +455,7 @@ class RecursiveContextualValidator implements ContextualValidatorInterface
             // sequence
             $defaultOverridden = false;
 
-            // Use the object hash for group sequences
-            $groupHash = \is_object($group) ? $this->generateCacheKey($group, true) : $group;
+            $groupHash = $this->getGroupHash($group);
 
             if ($context->isGroupValidated($cacheKey, $groupHash)) {
                 // Skip this group when validating the properties and when
@@ -665,7 +664,8 @@ class RecursiveContextualValidator implements ContextualValidatorInterface
 
         // A Valid constraint carrying groups only cascades when one of them is being validated
         if ($metadata instanceof GenericMetadata && null !== $cascadeGroups = $metadata->getCascadeGroups()) {
-            if (!$cascadeGroups || (!\in_array('*', $groups, true) && !array_intersect($groups, $cascadeGroups))) {
+            $triggerGroups = \in_array('*', $groups, true) ? $this->getWildcardGroups() : $groups;
+            if (!$cascadeGroups || (null !== $triggerGroups && !array_intersect($triggerGroups, $cascadeGroups))) {
                 return;
             }
         }
@@ -786,9 +786,10 @@ class RecursiveContextualValidator implements ContextualValidatorInterface
     {
         $context->setGroup($group);
 
+        $wildcardGroups = '*' === $group ? $this->getWildcardGroups() : null;
         $constraints = '*' === $group ? $metadata->getConstraints() : $metadata->findConstraints($group);
         foreach ($constraints as $constraint) {
-            if ($constraint instanceof Existence || ('*' === $group && [] === $constraint->groups)) {
+            if ($constraint instanceof Existence || ('*' === $group && [] === $constraint->groups) || (null !== $wildcardGroups && !array_intersect($wildcardGroups, $constraint->groups))) {
                 continue;
             }
 
@@ -799,7 +800,7 @@ class RecursiveContextualValidator implements ContextualValidatorInterface
                 // instanceof Valid: In case of using a Valid constraint with many groups
                 // it makes a reference object get validated by each group
                 if ($constraint instanceof Composite || $constraint instanceof Valid) {
-                    $constraintHash .= $group;
+                    $constraintHash .= $this->getGroupHash($group);
                 }
 
                 if ($context->isConstraintValidated($cacheKey, $constraintHash)) {
@@ -847,6 +848,28 @@ class RecursiveContextualValidator implements ContextualValidatorInterface
                 }
             }
         }
+    }
+
+    /**
+     * @return string[]|null
+     */
+    private function getWildcardGroups(): ?array
+    {
+        return $this->context instanceof ExecutionContext ? $this->context->getWildcardGroups() : null;
+    }
+
+    private function getGroupHash(string|GroupSequence $group): string
+    {
+        if ($group instanceof GroupSequence) {
+            return $this->generateCacheKey($group, true);
+        }
+
+        // Two references to the same object can restrict "*" to different groups.
+        if ('*' === $group && null !== $groups = $this->getWildcardGroups()) {
+            return '*'.serialize(array_values($groups));
+        }
+
+        return $group;
     }
 
     private function generateCacheKey(object $object, bool $dependsOnPropertyPath = false): string

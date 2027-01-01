@@ -1,6 +1,11 @@
 UPGRADE FROM 8.4 to 9.0
 =======================
 
+Form
+----
+
+ * Replace any validation group named `*` in the `validation_groups` option. It now selects all groups on the data and form fields.
+
 Validator
 ---------
 

@@ -496,7 +496,7 @@ final class PhpStanExtractor implements PropertyDescriptionExtractorInterface, P
 
             foreach ($this->resolveTypes([$name => $docNode], $class, $docClass->name, $selfClass, $overriddenMember->name) as $type) {
                 if (!PhpDocInheritance::hasSameNativeType($member, $overriddenMember, $selfClass)) {
-                    return null;
+                    return $member instanceof \ReflectionMethod ? false : null;
                 }
 
                 if (PhpDocInheritance::fitsAddedNativeType($type, $member, $overriddenMember)) {

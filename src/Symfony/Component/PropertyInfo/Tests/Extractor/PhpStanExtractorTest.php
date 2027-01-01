@@ -801,6 +801,7 @@ class PhpStanExtractorTest extends TestCase
 
         yield 'documented getter without a return tag takes precedence over the setter' => [PhpStanPrefixedTags::class, 'owner', null];
         yield 'narrowed getter takes precedence over inherited prefixed setter' => [PhpStanPrefixedTags::class, 'manager', null];
+        yield 'covariant getter takes precedence over inherited prefixed setter' => [PhpStanPrefixedTags::class, 'director', null];
         yield 'parent method' => [PhpDocInheritance\ChildDummy::class, 'items', $items];
         yield 'parent method without native types' => [PhpDocInheritance\ChildDummy::class, 'untyped', $items];
         yield 'native type added by the override' => [PhpDocInheritance\ChildDummy::class, 'addedNative', $items];
@@ -994,6 +995,12 @@ interface PhpStanPrefixedTagsInterface
 
     /** @phpstan-param object|null $manager */
     public function setManager($manager): void;
+
+    /** @phpstan-return object|null */
+    public function getDirector(): ?object;
+
+    /** @phpstan-param object|null $director */
+    public function setDirector($director): void;
 }
 
 class PhpStanPrefixedTags implements PhpStanPrefixedTagsInterface
@@ -1085,6 +1092,15 @@ class PhpStanPrefixedTags implements PhpStanPrefixedTagsInterface
     }
 
     public function setManager($manager): void
+    {
+    }
+
+    public function getDirector(): ?PhpDocInheritance\Item
+    {
+        return null;
+    }
+
+    public function setDirector($director): void
     {
     }
 }

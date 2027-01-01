@@ -170,6 +170,18 @@ abstract class BaseNode implements NodeInterface
     }
 
     /**
+     * Returns the equivalent values as a list of [$originalValue, $equivalentValue] pairs.
+     *
+     * @return list<array{0: mixed, 1: mixed}>
+     *
+     * @internal
+     */
+    public function getEquivalentValues(): array
+    {
+        return $this->equivalentValues;
+    }
+
+    /**
      * Set this node as required.
      */
     public function setRequired(bool $boolean): void

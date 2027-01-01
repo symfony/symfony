@@ -21,6 +21,7 @@ use Symfony\Component\Lock\Key;
 use Symfony\Component\Lock\PersistingStoreInterface;
 use Symfony\Component\Lock\SharedLockStoreInterface;
 use Symfony\Component\Lock\Store\CombinedStore;
+use Symfony\Component\Lock\Store\PostgreSqlFencingStore;
 use Symfony\Component\Lock\Store\RedisStore;
 use Symfony\Component\Lock\Strategy\ConsensusStrategy;
 use Symfony\Component\Lock\Strategy\StrategyInterface;
@@ -63,6 +64,37 @@ class CombinedStoreTest extends AbstractStoreTestCase
         $this->expectExceptionMessage('At least one store must be specified.');
 
         new CombinedStore([], new UnanimousStrategy());
+    }
+
+    #[TestWith([false])]
+    #[TestWith([true])]
+    public function testCannotCombineMultipleFencingStores(bool $nested)
+    {
+        $first = new PostgreSqlFencingStore('pgsql:dbname=first');
+        $second = new PostgreSqlFencingStore('pgsql:dbname=second');
+        if ($nested) {
+            $second = new CombinedStore([$second], new UnanimousStrategy());
+        }
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Only one fencing store can issue a token for the same key.');
+
+        new CombinedStore([$first, $second], new UnanimousStrategy());
+    }
+
+    #[TestWith([false])]
+    #[TestWith([true])]
+    public function testFencingStoreCannotBeOutvoted(bool $nested)
+    {
+        $store = new PostgreSqlFencingStore('pgsql:dbname=test');
+        if ($nested) {
+            $store = new CombinedStore([$store], new UnanimousStrategy());
+        }
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('All stores must succeed when using a fencing store.');
+
+        new CombinedStore([$store, $this->createStub(PersistingStoreInterface::class), $this->createStub(PersistingStoreInterface::class)], new ConsensusStrategy());
     }
 
     #[TestWith(['save'])]

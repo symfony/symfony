@@ -13,14 +13,19 @@ namespace Symfony\Bridge\Doctrine\Tests\SchemaListener;
 
 use Doctrine\DBAL\Configuration;
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\DriverManager;
 use Doctrine\DBAL\Schema\Column;
 use Doctrine\DBAL\Schema\Schema;
 use Doctrine\DBAL\Schema\Table;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Tools\Event\GenerateSchemaEventArgs;
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\RequiresPhpExtension;
 use PHPUnit\Framework\TestCase;
 use Symfony\Bridge\Doctrine\SchemaListener\LockStoreSchemaListener;
+use Symfony\Component\Lock\Key;
 use Symfony\Component\Lock\Store\DoctrineDbalStore;
+use Symfony\Component\Lock\Store\PostgreSqlFencingStore;
 
 class LockStoreSchemaListenerTest extends TestCase
 {
@@ -42,6 +47,41 @@ class LockStoreSchemaListenerTest extends TestCase
 
         $subscriber = new LockStoreSchemaListener((static fn () => yield $lockStore)());
         $subscriber->postGenerateSchema($event);
+    }
+
+    #[Group('integration')]
+    #[RequiresPhpExtension('pdo_pgsql')]
+    public function testPostGenerateSchemaForFencingStore()
+    {
+        if (!class_exists(PostgreSqlFencingStore::class)) {
+            $this->markTestSkipped('Requires symfony/lock 8.3 or later.');
+        }
+
+        if (!$host = getenv('POSTGRES_HOST')) {
+            $this->markTestSkipped('Missing POSTGRES_HOST env variable');
+        }
+
+        $connection = DriverManager::getConnection(['driver' => 'pdo_pgsql', 'host' => $host, 'user' => 'postgres', 'password' => 'password', 'dbname' => 'postgres']);
+        $namespace = 'fencing_'.bin2hex(random_bytes(8));
+        $connection->executeStatement('CREATE SCHEMA '.$namespace);
+
+        try {
+            $connection->executeStatement('SET search_path TO '.$namespace);
+            $entityManager = $this->createStub(EntityManagerInterface::class);
+            $entityManager->method('getConnection')->willReturn($connection);
+            $event = new GenerateSchemaEventArgs($entityManager, new Schema());
+            $store = new PostgreSqlFencingStore($connection);
+            $listener = new LockStoreSchemaListener([$store, $store]);
+            $listener->postGenerateSchema($event);
+
+            $table = $event->getSchema()->getTable('lock_generations');
+            $connection->createSchemaManager()->createTable($table);
+            $store->save($key = new Key('result'));
+            $this->assertSame('1', PostgreSqlFencingStore::getToken($key));
+            $this->assertSame(6, (int) $connection->fetchOne("SELECT datetime_precision FROM information_schema.columns WHERE table_schema = ? AND table_name = 'lock_generations' AND column_name = 'expires_at'", [$namespace]));
+        } finally {
+            $connection->executeStatement('DROP SCHEMA '.$namespace.' CASCADE');
+        }
     }
 
     public function testPostGenerateSchemaRespectsSchemaFilter()

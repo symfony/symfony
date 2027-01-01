@@ -31,6 +31,9 @@ use Symfony\Contracts\HttpClient\HttpClientInterface;
  */
 trait HttpClientTrait
 {
+    // Only these transports always prepare their own defaults before using them.
+    private const REUSE_DEFAULT_HEADERS = CurlHttpClient::class === self::class || NativeHttpClient::class === self::class || AmpHttpClient::class === self::class;
+
     private static int $CHUNK_SIZE = 16372;
 
     public function withOptions(array $options): static
@@ -38,6 +41,10 @@ trait HttpClientTrait
         $clone = clone $this;
         $clone->defaultOptions = self::mergeDefaultOptions($options, $this->defaultOptions);
         $clone->defaultOptions['query'] = self::mergeDefaultQuery($clone->defaultOptions['query'], $this->defaultOptions['query'] ?? []);
+
+        if (self::REUSE_DEFAULT_HEADERS && ($clone->defaultOptions['headers'] || \array_key_exists('headers', $options))) {
+            self::prepareDefaultHeaders($clone->defaultOptions, !isset($this->defaultOptions['normalized_headers']) || ($options['headers'] ?? false));
+        }
 
         return $clone;
     }
@@ -217,6 +224,10 @@ trait HttpClientTrait
         $options['max_connect_duration'] = isset($options['max_connect_duration']) ? (float) $options['max_connect_duration'] : 0;
         $options['headers'] = array_merge(...array_values($options['normalized_headers']));
 
+        if (null === $url && self::REUSE_DEFAULT_HEADERS) {
+            self::prepareDefaultHeaders($options);
+        }
+
         return [$url, $options];
     }
 
@@ -239,7 +250,8 @@ trait HttpClientTrait
         $defaultCredentials = [];
 
         if ($defaultOptions['headers'] ?? false) {
-            $defaultHeaders = self::normalizeHeaders($defaultOptions['headers']);
+            /** @var array<string, list<string>> $defaultHeaders */
+            $defaultHeaders = isset($defaultOptions['normalized_headers']) && self::REUSE_DEFAULT_HEADERS ? $defaultOptions['normalized_headers'] : self::normalizeHeaders($defaultOptions['headers']);
             $defaultCredentials = array_diff_key(array_filter(array_intersect_key($defaultHeaders, ['authorization' => true, 'cookie' => true])), $options['normalized_headers']);
             $options['normalized_headers'] += $defaultHeaders;
         }
@@ -1096,5 +1108,33 @@ trait HttpClientTrait
         }, array_keys($credentials));
 
         trigger_deprecation('symfony/http-client', '8.3', 'Sending credentials from the default options (%s) to "%s" %s. They won\'t be sent in 9.0: set "base_uri" to the origin they belong to (absolute URLs keep working), pass them as options of the request, or use "%s::forBaseUris()".', implode(', ', $names), $origin, null === $baseOrigin ? 'without a default "base_uri" option is deprecated' : \sprintf('is deprecated, as it\'s not the origin of the default "base_uri" option ("%s")', $baseOrigin), ScopingHttpClient::class);
+    }
+
+    private static function prepareDefaultHeaders(array &$options, bool $checkLines = true): void
+    {
+        // A caller can still change options passed by reference.
+        if (\ReflectionReference::fromArrayElement($options, 'headers') || \ReflectionReference::fromArrayElement($options, 'normalized_headers')) {
+            $options = array_replace($options, ['normalized_headers' => null]);
+
+            return;
+        }
+
+        // Removed headers don't appear in the flattened defaults.
+        $options['normalized_headers'] = array_filter($options['normalized_headers']);
+        if (!$checkLines) {
+            return;
+        }
+
+        // Parsing a header line splits on the first colon and trims leading whitespace.
+        foreach ($options['normalized_headers'] as $name => $lines) {
+            $offset = \strlen((string) $name) + 2;
+            foreach ($lines as $line) {
+                if (str_contains((string) $name, ':') || (isset($line[$offset]) && 32 >= \ord($line[$offset]))) {
+                    $options['normalized_headers'] = self::normalizeHeaders($options['headers']);
+
+                    return;
+                }
+            }
+        }
     }
 }

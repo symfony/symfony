@@ -67,6 +67,40 @@ abstract class HttpClientTestCase extends BaseHttpClientTestCase
         parent::testTimeoutOnDestruct();
     }
 
+    public function testDefaultHeadersOnClonedClients()
+    {
+        $url = 'http://localhost:'.self::port().'/';
+        $client = $this->getHttpClient(__FUNCTION__)->withOptions(['headers' => ['X-Tag' => 'original']]);
+        $clone = $client->withOptions(['headers' => ['x-tag' => 'updated']])->withOptions(['timeout' => 5]);
+
+        $this->assertSame('updated', $clone->request('GET', $url)->toArray()['HTTP_X_TAG']);
+        $this->assertArrayNotHasKey('HTTP_X_TAG', $clone->request('GET', $url, ['headers' => ['X-Tag' => null]])->toArray());
+        $this->assertSame('original', $client->request('GET', $url, ['normalized_headers' => ['x-tag' => ['X-Tag: ignored']]])->toArray()['HTTP_X_TAG']);
+    }
+
+    public function testDefaultHeadersPassedByReference()
+    {
+        $url = 'http://localhost:'.self::port().'/';
+        $headers = ['X-Tag' => 'original'];
+        $client = $this->getHttpClient(__FUNCTION__)->withOptions(['headers' => &$headers]);
+        $headers = ['X-Tag' => 'updated'];
+        $clone = $client->withOptions(['timeout' => 5]);
+        $headers = ['X-Tag' => 'latest'];
+
+        $this->assertSame('updated', $clone->request('GET', $url)->toArray()['HTTP_X_TAG']);
+        $this->assertSame('latest', $client->request('GET', $url)->toArray()['HTTP_X_TAG']);
+    }
+
+    public function testRemovingDefaultContentTypeOnClone()
+    {
+        $client = $this->getHttpClient(__FUNCTION__)->withOptions(['headers' => ['Content-Type' => 'text/plain', 'X-Tag' => 'original']]);
+        $clone = $client->withOptions(['headers' => ['content-type' => null]])->withOptions(['timeout' => 5]);
+
+        $response = $clone->request('POST', 'http://localhost:'.self::port().'/post', ['json' => ['abc' => 'def']]);
+
+        $this->assertSame('application/json', $response->toArray()['content-type'] ?? null);
+    }
+
     public function testQueryPairs()
     {
         $client = $this->getHttpClient(__FUNCTION__);

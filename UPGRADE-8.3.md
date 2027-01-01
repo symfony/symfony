@@ -327,6 +327,19 @@ SecurityBundle
    +        - { path: ^/reports, allow_if: "is_granted('ROLE_ACCOUNTANT') or is_granted('ROLE_AUDITOR')" }
    +        - { route: export, request_attributes: { _format: csv }, is_granted: ROLE_EXPORT }
    ```
+ * Deprecate route placeholders like `{_locale}` in the `path` and `host` of `access_control` rules and in the `pattern`
+   and `host` of firewalls. These options are regular expressions in which placeholders are not replaced, so such a rule
+   or firewall only matches values that contain the placeholder verbatim. Use a regular expression that covers every value
+   of the placeholder instead. Symfony 9.0 will throw an exception for such placeholders:
+
+   ```diff
+    security:
+        access_control:
+   -        - { path: '^/{_locale}/admin', is_granted: ROLE_ADMIN }
+   +        - { path: '^/[^/]+/admin', is_granted: ROLE_ADMIN }
+   -        - { host: '{tenant}\.example\.com', is_granted: ROLE_USER }
+   +        - { host: '[^.]+\.example\.com', is_granted: ROLE_USER }
+   ```
 
 Serializer
 ----------

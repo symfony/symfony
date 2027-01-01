@@ -480,7 +480,7 @@ final class CurlResponse implements ResponseInterface, StreamableInterface
                 return $length;
             }
 
-            if (\function_exists('openssl_x509_read') && $certinfo = curl_getinfo($ch, \CURLINFO_CERTINFO)) {
+            if (($options['capture_peer_cert_chain'] ?? true) && \function_exists('openssl_x509_read') && $certinfo = curl_getinfo($ch, \CURLINFO_CERTINFO)) {
                 $info['peer_certificate_chain'] = \array_map('openssl_x509_read', array_column($certinfo, 'Cert'));
             }
 
@@ -520,9 +520,9 @@ final class CurlResponse implements ResponseInterface, StreamableInterface
             }
 
             if (null === $info['redirect_url'] || (str_starts_with($info['redirect_url'], 'http:') && str_starts_with(curl_getinfo($ch, \CURLINFO_EFFECTIVE_URL), 'https:'))) {
-                $options['max_redirects'] = curl_getinfo($ch, \CURLINFO_REDIRECT_COUNT);
+                $location = null;
                 curl_setopt($ch, \CURLOPT_FOLLOWLOCATION, false);
-                curl_setopt($ch, \CURLOPT_MAXREDIRS, $options['max_redirects']);
+                curl_setopt($ch, \CURLOPT_MAXREDIRS, curl_getinfo($ch, \CURLINFO_REDIRECT_COUNT));
             } elseif ($noContent) {
                 $info['http_method'] = 'HEAD' === $info['http_method'] ? 'HEAD' : 'GET';
                 curl_setopt($ch, \CURLOPT_CUSTOMREQUEST, $info['http_method']);

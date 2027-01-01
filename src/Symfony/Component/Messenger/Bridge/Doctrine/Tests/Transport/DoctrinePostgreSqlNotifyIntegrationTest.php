@@ -73,6 +73,19 @@ class DoctrinePostgreSqlNotifyIntegrationTest extends TestCase
         $this->assertSame(self::MESSAGE_BODY, $connection->get()['body'] ?? null);
     }
 
+    public function testGetPicksUpMessageSentBeforeListenAfterAReconnection()
+    {
+        $connection = $this->createPostgreSqlConnection(0);
+        $this->assertNull($connection->get());
+        $this->assertNull($connection->get());
+        $this->driverConnection->close();
+
+        $sender = new PostgreSqlConnection(['table_name' => 'queue_table'], $this->senderConnection);
+        $sender->send(self::MESSAGE_BODY, []);
+
+        $this->assertSame(self::MESSAGE_BODY, $connection->get()['body'] ?? null);
+    }
+
     public function testGetWakesUpOnNotify()
     {
         $connection = $this->createPostgreSqlConnection(self::LONG_TIMEOUT_IN_MS);
@@ -110,6 +123,25 @@ class DoctrinePostgreSqlNotifyIntegrationTest extends TestCase
 
         $this->assertSame(self::MESSAGE_BODY, $connection->get()['body']);
         $this->assertLessThan(self::LONG_TIMEOUT_IN_MS / 2000, $this->getElapsedSeconds($startedAt));
+    }
+
+    public function testGetWakesUpWhenAnotherTransportReadTheNotification()
+    {
+        $high = new PostgreSqlConnection(['table_name' => 'queue_table', 'queue_name' => 'high'], $this->driverConnection);
+        $high->setup();
+        $low = new PostgreSqlConnection(['table_name' => 'queue_table', 'queue_name' => 'low'], $this->driverConnection);
+
+        foreach ([1, 2] as $i) {
+            $this->assertNull($high->get());
+            $this->assertNull($low->get());
+        }
+
+        $sender = new PostgreSqlConnection(['table_name' => 'queue_table', 'queue_name' => 'low'], $this->senderConnection);
+        $sender->send(self::MESSAGE_BODY, []);
+        usleep(100000);
+
+        $this->assertNull($high->get());
+        $this->assertSame(self::MESSAGE_BODY, $low->get()['body'] ?? null);
     }
 
     public function testGetReturnsNullWhenTheConnectionIsLostBeforeTheWait()

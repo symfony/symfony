@@ -131,6 +131,114 @@ class PostgreSqlConnectionTest extends TestCase
         $this->assertFalse($connection->isListening());
     }
 
+    public function testNotificationsAreSharedWithTheOtherTransportsOfTheConnection()
+    {
+        $driverConnection = $this->createStub(Connection::class);
+        $driverConnection->method('executeStatement')->willReturn(1);
+        $driverConnection->method('getDatabasePlatform')->willReturn(new PostgreSQLPlatform());
+        $driverConnection->method('createQueryBuilder')->willReturnCallback(static fn () => new QueryBuilder($driverConnection));
+
+        $nativeConnection = new class {
+            public array $notifications = [];
+
+            public function pgsqlGetNotify()
+            {
+                return array_shift($this->notifications) ?? false;
+            }
+
+            public function getNotify()
+            {
+                return array_shift($this->notifications) ?? false;
+            }
+        };
+        $driverConnection->method('getNativeConnection')->willReturn($nativeConnection);
+
+        $queries = [];
+        $driverResult = $this->createStub(DriverResult::class);
+        $driverResult->method('fetchAssociative')->willReturn(false);
+        $driverConnection->method('executeQuery')->willReturnCallback(static function (string $sql, array $params) use (&$queries, $driverResult, $driverConnection) {
+            $queries[] = $params[0];
+
+            return new Result($driverResult, $driverConnection);
+        });
+
+        $high = new PostgreSqlConnection(['table_name' => 'queue_table', 'queue_name' => 'high'], $driverConnection);
+        $low = new PostgreSqlConnection(['table_name' => 'queue_table', 'queue_name' => 'low'], $driverConnection);
+        $other = new PostgreSqlConnection(['table_name' => 'other_table', 'queue_name' => 'low'], $driverConnection);
+
+        foreach ([1, 2] as $i) {
+            $high->get();
+            $low->get();
+            $other->get();
+        }
+
+        $queries = [];
+        $nativeConnection->notifications = [
+            ['message' => 'queue_table', 'payload' => 'low'],
+            ['message' => 'queue_table', 'payload' => 'low'],
+            ['message' => 'other_table', 'payload' => 'low'],
+        ];
+        $high->get();
+        $this->assertSame([], $queries);
+        $low->get();
+        $this->assertSame(['low'], $queries);
+        $low->get();
+        $this->assertSame(['low'], $queries);
+        $other->get();
+        $this->assertSame(['low', 'low'], $queries);
+
+        $queries = [];
+        $nativeConnection->notifications = [
+            ['message' => 'channel_of_the_app'],
+            ['message' => 'queue_table', 'payload' => 'low'],
+            ['message' => 'queue_table', 'payload' => 'high'],
+        ];
+        $high->get();
+        $low->get();
+        $this->assertSame(['high', 'low'], $queries);
+    }
+
+    public function testQueueIsCheckedAgainAfterAReconnection()
+    {
+        $driverConnection = $this->createStub(Connection::class);
+        $driverConnection->method('executeStatement')->willReturn(1);
+        $driverConnection->method('getDatabasePlatform')->willReturn(new PostgreSQLPlatform());
+        $driverConnection->method('createQueryBuilder')->willReturnCallback(static fn () => new QueryBuilder($driverConnection));
+
+        $nativeConnection = new class {
+            public function pgsqlGetNotify()
+            {
+                return false;
+            }
+
+            public function getNotify()
+            {
+                return false;
+            }
+        };
+        $driverConnection->method('getNativeConnection')->willReturnCallback(static function () use (&$nativeConnection) { return $nativeConnection; });
+
+        $queries = 0;
+        $driverResult = $this->createStub(DriverResult::class);
+        $driverResult->method('fetchAssociative')->willReturn(false);
+        $driverConnection->method('executeQuery')->willReturnCallback(static function () use (&$queries, $driverResult, $driverConnection) {
+            ++$queries;
+
+            return new Result($driverResult, $driverConnection);
+        });
+
+        $connection = new PostgreSqlConnection(['table_name' => 'queue_table'], $driverConnection);
+        $connection->get();
+        $connection->get();
+        $connection->get();
+        $this->assertSame(2, $queries);
+
+        $nativeConnection = clone $nativeConnection;
+        $connection->get();
+        $connection->get();
+        $this->assertSame(3, $queries);
+    }
+
     public function testDestructDoesNotThrowWhenTheConnectionIsLost()
     {
         $driverConnection = $this->createStub(Connection::class);

@@ -15,6 +15,10 @@ use PHPUnit\Framework\TestCase;
 use Symfony\Component\Console\Tester\CommandTester;
 use Symfony\Component\DependencyInjection\ServiceLocator;
 use Symfony\Component\Messenger\Command\StatsCommand;
+use Symfony\Component\Messenger\Envelope;
+use Symfony\Component\Messenger\Exception\InvalidArgumentException;
+use Symfony\Component\Messenger\Stamp\DelayStamp;
+use Symfony\Component\Messenger\Transport\InMemory\InMemoryTransport;
 use Symfony\Component\Messenger\Transport\Receiver\MessageCountAwareInterface;
 use Symfony\Component\Messenger\Transport\Receiver\QueueStatsAwareInterface;
 use Symfony\Component\Messenger\Transport\TransportInterface;
@@ -83,6 +87,79 @@ class StatsCommandTest extends TestCase
 
         $tester->execute(['--format' => 'json']);
         $this->assertJsonStringEqualsJsonString('{"transports":{"orders":{"count":3,"delayed":2}}}', $tester->getDisplay());
+    }
+
+    public function testOpenMetricsGroupsAvailableStatsByMetric()
+    {
+        $orders = $this->createStub(QueueStatsAwareInterface::class);
+        $orders->method('getQueueStats')->willReturn(['count' => 3, 'delayed' => 0, 'oldest_ready_age' => 75, 'in_flight' => 4]);
+        $empty = $this->createStub(QueueStatsAwareInterface::class);
+        $empty->method('getQueueStats')->willReturn(['count' => 0, 'oldest_ready_age' => null]);
+        $tester = new CommandTester(new StatsCommand(new ServiceLocator(['orders' => static fn () => $orders, 'empty' => static fn () => $empty]), ['orders', 'empty']));
+
+        $tester->execute(['--format' => 'openmetrics']);
+
+        $this->assertSame(<<<'EOF'
+            # TYPE symfony_messenger_messages gauge
+            symfony_messenger_messages{transport="orders"} 3
+            symfony_messenger_messages{transport="empty"} 0
+            # TYPE symfony_messenger_messages_delayed gauge
+            symfony_messenger_messages_delayed{transport="orders"} 0
+            # TYPE symfony_messenger_messages_in_flight gauge
+            symfony_messenger_messages_in_flight{transport="orders"} 4
+            # TYPE symfony_messenger_oldest_message_age_seconds gauge
+            symfony_messenger_oldest_message_age_seconds{transport="orders"} 75
+            # EOF
+
+            EOF, $tester->getDisplay());
+    }
+
+    public function testOpenMetricsMessageCountCanIncludeDelayedMessages()
+    {
+        $transport = new InMemoryTransport();
+        $transport->send(new Envelope(new \stdClass(), [new DelayStamp(3600000)]));
+        $tester = new CommandTester(new StatsCommand(new ServiceLocator(['queue' => static fn () => $transport]), ['queue']));
+
+        $tester->execute(['--format' => 'openmetrics']);
+
+        $this->assertSame([], $transport->get());
+        $this->assertStringContainsString('symfony_messenger_messages{transport="queue"} 1', $tester->getDisplay());
+    }
+
+    public function testOpenMetricsEscapesTransportLabelsAndOmitsDuplicates()
+    {
+        $transport = $this->createMock(MessageCountAwareInterface::class);
+        $transport->expects($this->once())->method('getMessageCount')->willReturn(6);
+        $name = "<info>\"jobs\\\n</info>";
+        $tester = new CommandTester(new StatsCommand(new ServiceLocator([$name => static fn () => $transport])));
+
+        $tester->execute(['--format' => 'openmetrics', 'transport_names' => [$name, $name]], ['decorated' => true]);
+
+        $this->assertSame(<<<'EOF'
+            # TYPE symfony_messenger_messages gauge
+            symfony_messenger_messages{transport="<info>\"jobs\\\n</info>"} 6
+            # EOF
+
+            EOF, $tester->getDisplay());
+    }
+
+    public function testOpenMetricsSkipsUnknownAndUncountableTransports()
+    {
+        $tester = new CommandTester($this->command);
+        $tester->execute(['--format' => 'openmetrics', 'transport_names' => ['simple', 'unexisting']]);
+
+        $this->assertSame("# EOF\n", $tester->getDisplay());
+    }
+
+    public function testOpenMetricsRejectsInvalidUtf8TransportNames()
+    {
+        $transport = $this->createStub(MessageCountAwareInterface::class);
+        $tester = new CommandTester(new StatsCommand(new ServiceLocator(["\xff" => static fn () => $transport]), ["\xff"]));
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Transport names must be valid UTF-8 for OpenMetrics output.');
+
+        $tester->execute(['--format' => 'openmetrics']);
     }
 
     public function testWithoutArgument()

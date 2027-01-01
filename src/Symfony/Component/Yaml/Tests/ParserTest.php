@@ -2020,6 +2020,36 @@ class ParserTest extends TestCase
         $this->assertSame(['foobar' => 'foo\\ bar'], $this->parser->parse($yaml));
     }
 
+    public function testTrailingBackslashInTaggedQuotedMultiLineString()
+    {
+        $yaml = <<<'YAML'
+            double:
+                !!str "foo\
+                bar\\
+                baz\
+
+                qux"
+            single:
+                !!str 'foo\
+                bar'
+            YAML;
+
+        $this->assertSame(['double' => "foobar\\ baz\nqux", 'single' => 'foo\ bar'], $this->parser->parse($yaml));
+    }
+
+    public function testTrailingBackslashInUnquotedMultiLineString()
+    {
+        $yaml = <<<YAML
+            foobar:
+                foo\\
+                bar\\
+
+                baz
+            YAML;
+
+        $this->assertSame(['foobar' => "foo\\ bar\\\nbaz"], $this->parser->parse($yaml));
+    }
+
     #[DataProvider('foldedQuotedStringsProvider')]
     public function testWhiteSpaceIsFoldedInMultiLineQuotedString(string $yaml, array $expected)
     {

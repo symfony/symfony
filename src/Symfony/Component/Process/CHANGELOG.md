@@ -4,6 +4,7 @@ CHANGELOG
 8.3
 ---
 
+ * Add the `stop_children` option to `Process::setOptions()` to stop the process group on Unix when calling `stop()`
  * Give the null device as standard input to processes that have no input, instead of a pipe that is closed right away
 
 8.2

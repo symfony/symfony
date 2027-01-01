@@ -450,6 +450,41 @@ class JsDelivrEsmResolverTest extends TestCase
             ],
         ];
 
+        $jqueryUiCss = <<<'CSS'
+            /*! jQuery UI
+            * To view and modify this theme, visit https://jqueryui.com/themeroller/?iconsHeader=url(%22images%2Fui-icons.png%22) */
+            .ui-icon{background-image:url("images/ui-icons.png")}
+            input[accept="image/*"]{background-image:url(images/file.png)} /* url(images/old.png) */
+            CSS;
+
+        yield 'files referenced in css comments are not downloaded' => [
+            ['jquery-ui-dist/jquery-ui.css' => self::createRemoteEntry('jquery-ui-dist/jquery-ui.css', '1.13.3', ImportMapType::CSS)],
+            [
+                [
+                    'url' => '/jquery-ui-dist@1.13.3/jquery-ui.css',
+                    'body' => $jqueryUiCss,
+                ],
+                [
+                    'url' => '/jquery-ui-dist@1.13.3/images/ui-icons.png',
+                    'body' => 'ui-icons.png contents',
+                ],
+                [
+                    'url' => '/jquery-ui-dist@1.13.3/images/file.png',
+                    'body' => 'file.png contents',
+                ],
+            ],
+            [
+                'jquery-ui-dist/jquery-ui.css' => [
+                    'content' => $jqueryUiCss,
+                    'dependencies' => [],
+                    'extraFiles' => [
+                        '/images/ui-icons.png' => 'ui-icons.png contents',
+                        '/images/file.png' => 'file.png contents',
+                    ],
+                ],
+            ],
+        ];
+
         yield 'css files referenced several times are downloaded once' => [
             ['some-css-package/dist/main.css' => self::createRemoteEntry('some-css-package/dist/main.css', '1.0.0', ImportMapType::CSS)],
             [

@@ -76,6 +76,15 @@ class StreamWrapper
         return fopen(strtr(__CLASS__, '\\', '-').'://'.$response->getInfo('url'), 'r', false, stream_context_create(['symfony' => $context]));
     }
 
+    /**
+     * @internal
+     */
+    public function bindResponse(HttpClientInterface $client, ResponseInterface $response): void
+    {
+        $this->client = $client;
+        $this->response = $response;
+    }
+
     public function getResponse(): ResponseInterface
     {
         return $this->response;

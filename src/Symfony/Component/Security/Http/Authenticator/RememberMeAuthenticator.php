@@ -24,6 +24,7 @@ use Symfony\Component\Security\Core\Exception\UserNotFoundException;
 use Symfony\Component\Security\Http\Authenticator\Passport\Badge\UserBadge;
 use Symfony\Component\Security\Http\Authenticator\Passport\Passport;
 use Symfony\Component\Security\Http\Authenticator\Passport\SelfValidatingPassport;
+use Symfony\Component\Security\Http\RememberMe\AbstractRememberMeHandler;
 use Symfony\Component\Security\Http\RememberMe\RememberMeDetails;
 use Symfony\Component\Security\Http\RememberMe\RememberMeHandlerInterface;
 use Symfony\Component\Security\Http\RememberMe\ResponseListener;
@@ -44,11 +45,15 @@ use Symfony\Component\Security\Http\SecurityRequestAttributes;
  */
 class RememberMeAuthenticator implements InteractiveAuthenticatorInterface
 {
+    /**
+     * @param bool $autoSecure Whether the remember-me cookie is secure only when the request is
+     */
     public function __construct(
         private RememberMeHandlerInterface $rememberMeHandler,
         private TokenStorageInterface $tokenStorage,
         private string $cookieName,
         private ?LoggerInterface $logger = null,
+        private bool $autoSecure = false,
     ) {
     }
 
@@ -63,20 +68,22 @@ class RememberMeAuthenticator implements InteractiveAuthenticatorInterface
             return false;
         }
 
+        $cookieName = AbstractRememberMeHandler::resolveCookieName($this->cookieName, $this->autoSecure, $request);
+
         if (($cookie = $request->attributes->get(ResponseListener::COOKIE_ATTR_NAME)) && null === $cookie->getValue()) {
-            $reasons?->add(\sprintf('the "%s" cookie is being cleared by this request', $this->cookieName));
+            $reasons?->add(\sprintf('the "%s" cookie is being cleared by this request', $cookieName));
 
             return false;
         }
 
-        if (!$request->cookies->has($this->cookieName)) {
-            $reasons?->add(\sprintf('the request has no "%s" cookie', $this->cookieName));
+        if (!$request->cookies->has($cookieName)) {
+            $reasons?->add(\sprintf('the request has no "%s" cookie', $cookieName));
 
             return false;
         }
 
-        if (!\is_scalar($request->cookies->all()[$this->cookieName] ?: null)) {
-            $reasons?->add(\sprintf('the "%s" cookie is empty or not a scalar', $this->cookieName));
+        if (!\is_scalar($request->cookies->all()[$cookieName] ?: null)) {
+            $reasons?->add(\sprintf('the "%s" cookie is empty or not a scalar', $cookieName));
 
             return false;
         }
@@ -89,7 +96,7 @@ class RememberMeAuthenticator implements InteractiveAuthenticatorInterface
 
     public function authenticate(Request $request): Passport
     {
-        if (!$rawCookie = $request->cookies->get($this->cookieName)) {
+        if (!$rawCookie = $request->cookies->get(AbstractRememberMeHandler::resolveCookieName($this->cookieName, $this->autoSecure, $request))) {
             throw new \LogicException('No remember-me cookie is found.');
         }
 

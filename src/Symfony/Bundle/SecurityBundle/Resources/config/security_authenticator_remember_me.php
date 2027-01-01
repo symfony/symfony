@@ -96,6 +96,7 @@ return static function (ContainerConfigurator $container) {
                 service('security.untracked_token_storage'),
                 abstract_arg('options'),
                 service('logger')->nullOnInvalid(),
+                abstract_arg('auto secure'),
             ])
             ->tag('monolog.logger', ['channel' => 'security'])
 

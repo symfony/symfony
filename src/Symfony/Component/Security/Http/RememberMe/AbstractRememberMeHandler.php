@@ -13,6 +13,7 @@ namespace Symfony\Component\Security\Http\RememberMe;
 
 use Psr\Log\LoggerInterface;
 use Symfony\Component\HttpFoundation\Cookie;
+use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\Security\Core\Exception\AuthenticationException;
 use Symfony\Component\Security\Core\User\UserInterface;
@@ -73,6 +74,16 @@ abstract class AbstractRememberMeHandler implements RememberMeHandlerInterface
     }
 
     /**
+     * Removes the security prefix of the cookie name when the cookie isn't secure, because browsers reject such cookies.
+     *
+     * @internal
+     */
+    public static function resolveCookieName(string $name, bool $autoSecure, Request $request): string
+    {
+        return $autoSecure && !$request->isSecure() ? preg_replace('/^__(?:(?:Host-)?Http|Host|Secure)-(?=.)/i', '', $name) : $name;
+    }
+
+    /**
      * Creates the remember-me cookie using the correct configuration.
      *
      * @param RememberMeDetails|null $rememberMeDetails The details for the cookie, or null to clear the remember-me cookie
@@ -85,7 +96,7 @@ abstract class AbstractRememberMeHandler implements RememberMeHandlerInterface
         }
 
         $cookie = new Cookie(
-            $this->options['name'],
+            self::resolveCookieName($this->options['name'], null === $this->options['secure'], $request),
             $rememberMeDetails?->toString(),
             $rememberMeDetails?->getExpires() ?? 1,
             $this->options['path'],

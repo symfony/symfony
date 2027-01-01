@@ -42,7 +42,14 @@ class NativeSessionStorageFactory implements SessionStorageFactoryInterface
             // Long-running processes keep ini settings between requests: on a non-secure
             // request, restore the value the setting had before this factory changed it
             $this->defaultCookieSecure ??= \ini_get('session.cookie_secure');
-            $storage->setOptions(['cookie_secure' => $request->isSecure() ?: $this->defaultCookieSecure]);
+            $options = ['cookie_secure' => $request->isSecure() ?: $this->defaultCookieSecure];
+
+            if (isset($this->options['name']) && !filter_var($options['cookie_secure'], \FILTER_VALIDATE_BOOL)) {
+                // browsers reject prefixed cookies that are not secure
+                $options['name'] = preg_replace('/^__(?:(?:Host-)?Http|Host|Secure)-(?=.)/i', '', $this->options['name']);
+            }
+
+            $storage->setOptions($options);
         }
 
         return $storage;

@@ -87,6 +87,22 @@ class PersistentRememberMeHandlerTest extends TestCase
         $this->assertNull($cookie->getValue());
     }
 
+    public function testClearRememberMeCookieDeletesTheTokenOfTheCookieSentOverHttp()
+    {
+        $tokenProvider = $this->createMock(TokenProviderInterface::class);
+        $tokenProvider->expects($this->once())
+            ->method('deleteTokenBySeries')
+            ->with('http-series')
+        ;
+
+        $this->request->cookies->set('REMEMBERME', (new RememberMeDetails('wouter', 0, 'http-series:tokenvalue'))->toString());
+        $this->request->cookies->set('__Host-REMEMBERME', (new RememberMeDetails('wouter', 0, 'https-series:tokenvalue'))->toString());
+
+        (new PersistentRememberMeHandler($tokenProvider, $this->userProvider, $this->requestStack, ['name' => '__Host-REMEMBERME', 'secure' => null]))->clearRememberMeCookie();
+
+        $this->assertSame('REMEMBERME', $this->request->attributes->get(ResponseListener::COOKIE_ATTR_NAME)->getName());
+    }
+
     public function testClearRememberMeCookieMalformedCookie()
     {
         $tokenProvider = $this->createMock(TokenProviderInterface::class);

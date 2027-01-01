@@ -12,6 +12,7 @@
 namespace Symfony\Bundle\SecurityBundle\Tests\Functional;
 
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use Symfony\Bundle\SecurityBundle\Tests\Functional\Bundle\RememberMeBundle\Security\UserChangingUserProvider;
 use Symfony\Component\Clock\Test\ClockSensitiveTrait;
 use Symfony\Component\Security\Http\RememberMe\PersistentRememberMeHandler;
@@ -48,6 +49,28 @@ class RememberMeTest extends AbstractWebTestCase
         $client->request('GET', '/logout');
         $this->assertSame(302, $client->getResponse()->getStatusCode(), 'Logout unsuccessful.');
         $this->assertNull($client->getCookieJar()->get('REMEMBERME'));
+    }
+
+    #[TestWith(['http://localhost', 'REMEMBERME'])]
+    #[TestWith(['https://localhost', '__Host-REMEMBERME'])]
+    public function testPrefixOfTheCookieNameFollowsTheRequest(string $host, string $cookieName)
+    {
+        $client = $this->createClient(['root_config' => ['config.yml', 'config_prefixed_name.yml'], 'test_case' => 'RememberMe']);
+        $client->request('POST', $host.'/login', [
+            '_username' => 'johannes',
+            '_password' => 'test',
+        ]);
+        $this->assertSame(302, $client->getResponse()->getStatusCode());
+        $this->assertArrayHasKey($cookieName, $client->getCookieJar()->allValues($host.'/'));
+
+        $client->getCookieJar()->expire('MOCKSESSID');
+
+        $client->request('GET', $host.'/profile');
+        $this->assertSame('johannes', $client->getResponse()->getContent());
+
+        $client->request('GET', $host.'/logout');
+        $this->assertSame(302, $client->getResponse()->getStatusCode());
+        $this->assertNull($client->getCookieJar()->get($cookieName));
     }
 
     #[DataProvider('provideConfigs')]

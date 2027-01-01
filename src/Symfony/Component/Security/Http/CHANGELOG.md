@@ -9,6 +9,8 @@ CHANGELOG
  * Dispatch `LoginFailureEvent` when an authenticator throws something other than an `AuthenticationException`, an HTTP exception or a `RequestExceptionInterface`, wrapped in an `AuthenticationServiceException`, before rethrowing it
  * Keep the remember-me cookie when the login fails with an `AuthenticationServiceException`
  * Add optional `$translator` and `$locale` arguments to `LoginLinkNotification` for translating its default email and SMS messages
+ * Remove the `__Host-`, `__Secure-`, `__Http-` or `__Host-Http-` prefix of the remember-me cookie name over HTTP when the `secure` option is `null`
+ * Add argument `$autoSecure` to `RememberMeAuthenticator`
 
 8.2
 ---

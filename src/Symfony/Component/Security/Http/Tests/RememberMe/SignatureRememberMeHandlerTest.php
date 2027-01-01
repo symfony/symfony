@@ -11,6 +11,7 @@
 
 namespace Symfony\Component\Security\Http\Tests\RememberMe;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Clock\MockClock;
@@ -87,6 +88,46 @@ class SignatureRememberMeHandlerTest extends TestCase
         $this->assertSame(['OTHER_REMEMBERME', 'REMEMBERME'], array_keys($cookies));
         $this->assertNull($cookies['OTHER_REMEMBERME']->getValue());
         $this->assertNull($cookies['REMEMBERME']->getValue());
+    }
+
+    #[DataProvider('provideCookieNames')]
+    public function testThePrefixOfTheCookieNameFollowsTheRequest(string $name, string $url, ?bool $secure, string $expectedName, bool $expectedSecure)
+    {
+        $requestStack = new RequestStack();
+        $requestStack->push($request = Request::create($url));
+        $handler = new SignatureRememberMeHandler($this->signatureHasher, $this->userProvider, $requestStack, ['name' => $name, 'secure' => $secure]);
+
+        $handler->createRememberMeCookie(new InMemoryUser('wouter', null));
+        $handler->clearRememberMeCookie();
+
+        [$created, $cleared] = $request->attributes->get(ResponseListener::COOKIES_ATTR_NAME);
+        $this->assertNotNull($created->getValue());
+        $this->assertNull($cleared->getValue());
+
+        foreach ([$created, $cleared] as $cookie) {
+            $this->assertSame($expectedName, $cookie->getName());
+            $this->assertSame($expectedSecure, $cookie->isSecure());
+        }
+    }
+
+    public static function provideCookieNames(): iterable
+    {
+        yield ['__Host-REMEMBERME', 'https://example.com/', null, '__Host-REMEMBERME', true];
+        yield ['__Host-REMEMBERME', 'http://example.com/', null, 'REMEMBERME', false];
+        yield ['__Host-REMEMBERME', 'http://example.com/', true, '__Host-REMEMBERME', true];
+        yield ['__secure-REMEMBERME', 'http://example.com/', null, 'REMEMBERME', false];
+        yield ['__Host-Http-REMEMBERME', 'http://example.com/', null, 'REMEMBERME', false];
+        yield ['REMEMBERME', 'http://example.com/', null, 'REMEMBERME', false];
+    }
+
+    public function testAPrefixedCookieNameIsRejectedWhenTheCookieIsExplicitlyInsecure()
+    {
+        $handler = new SignatureRememberMeHandler($this->signatureHasher, $this->userProvider, $this->requestStack, ['name' => '__Host-REMEMBERME', 'secure' => false]);
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('The cookie name "__Host-REMEMBERME" uses a reserved prefix, which requires the "secure" flag to be enabled.');
+
+        $handler->clearRememberMeCookie();
     }
 
     public function testConsumeRememberMeCookieValid()

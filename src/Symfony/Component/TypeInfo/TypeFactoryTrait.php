@@ -395,7 +395,7 @@ trait TypeFactoryTrait
             return $type;
         }
 
-        if (\is_callable($value)) {
+        if (!\is_string($value) && \is_callable($value)) {
             return Type::callable();
         }
 

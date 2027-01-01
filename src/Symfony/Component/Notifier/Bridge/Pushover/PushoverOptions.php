@@ -67,6 +67,11 @@ final class PushoverOptions implements MessageOptionsInterface
         };
         $options->priority($priority);
 
+        if (2 === $priority) {
+            // Pushover refuses this priority without them: repeat every minute for 30 minutes, until the user acknowledges
+            $options->retry(60)->expire(1800);
+        }
+
         return $options;
     }
 

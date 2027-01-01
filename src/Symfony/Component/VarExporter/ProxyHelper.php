@@ -13,6 +13,7 @@ namespace Symfony\Component\VarExporter;
 
 use Symfony\Component\VarExporter\Exception\LogicException;
 use Symfony\Component\VarExporter\Internal\LazyDecoratorTrait;
+use Symfony\Component\VarExporter\Internal\LazyInterfaceProxyTrait;
 use Symfony\Component\VarExporter\Internal\LazyObjectRegistry;
 
 /**
@@ -228,6 +229,7 @@ final class ProxyHelper
         $body = $methods ? "\n".implode("\n\n", $methods)."\n" : '';
         // The proxy itself declares the properties of interfaces, so their scopes are read at runtime with reflection
         $propertyScopes = $hasInterfaceProperties ? '' : \sprintf("\n\n    private const LAZY_OBJECT_PROPERTY_SCOPES = %s;", $class ? self::exportPropertyScopes($class->name, $propertyScopes) : '[]');
+        $lazyProxyTrait = $class ? LazyDecoratorTrait::class : LazyInterfaceProxyTrait::class;
         $lazyProxyTraitStatement = [];
 
         if (
@@ -250,13 +252,13 @@ final class ProxyHelper
         if ($lazyProxyTraitStatement) {
             $lazyProxyTraitStatement = implode("\n        ", $lazyProxyTraitStatement);
             $lazyProxyTraitStatement = <<<EOPHP
-                use \Symfony\Component\VarExporter\Internal\LazyDecoratorTrait {
+                use \\{$lazyProxyTrait} {
                         {$lazyProxyTraitStatement}
                     }
                 EOPHP;
         } else {
             $lazyProxyTraitStatement = <<<EOPHP
-                use \Symfony\Component\VarExporter\Internal\LazyDecoratorTrait;
+                use \\{$lazyProxyTrait};
                 EOPHP;
         }
 

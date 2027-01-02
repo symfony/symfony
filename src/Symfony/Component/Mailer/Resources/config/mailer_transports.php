@@ -16,6 +16,7 @@ use Symfony\Component\Mailer\Bridge\Amazon\Transport\SesTransportFactory;
 use Symfony\Component\Mailer\Bridge\Azure\Transport\AzureTransportFactory;
 use Symfony\Component\Mailer\Bridge\Brevo\Transport\BrevoTransportFactory;
 use Symfony\Component\Mailer\Bridge\Cloudflare\Transport\CloudflareTransportFactory;
+use Symfony\Component\Mailer\Bridge\Galantis\Transport\GalantisTransportFactory;
 use Symfony\Component\Mailer\Bridge\Google\Transport\GmailTransportFactory;
 use Symfony\Component\Mailer\Bridge\Groundmail\Transport\GroundmailTransportFactory;
 use Symfony\Component\Mailer\Bridge\Infobip\Transport\InfobipTransportFactory;
@@ -65,6 +66,7 @@ return static function (ContainerConfigurator $container) {
         'azure' => AzureTransportFactory::class,
         'brevo' => BrevoTransportFactory::class,
         'cloudflare' => CloudflareTransportFactory::class,
+        'galantis' => GalantisTransportFactory::class,
         'gmail' => GmailTransportFactory::class,
         'groundmail' => GroundmailTransportFactory::class,
         'infobip' => InfobipTransportFactory::class,

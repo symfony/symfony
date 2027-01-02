@@ -33,6 +33,7 @@ use Symfony\Component\Messenger\Command\ConsumeMessagesCommand;
 use Symfony\Component\Messenger\Cooldown\CooldownStatus;
 use Symfony\Component\Messenger\Cooldown\CooldownStrategyInterface;
 use Symfony\Component\Messenger\Envelope;
+use Symfony\Component\Messenger\Event\WorkerMessageReceivedEvent;
 use Symfony\Component\Messenger\Event\WorkerRunningEvent;
 use Symfony\Component\Messenger\Event\WorkerStartedEvent;
 use Symfony\Component\Messenger\EventListener\ResetServicesListener;
@@ -92,6 +93,39 @@ class ConsumeMessagesCommandTest extends TestCase
         $this->assertStringContainsString('[OK] Consuming messages from transport "dummy-receiver"', $tester->getDisplay());
         $display = preg_replace('/\s+/', ' ', preg_replace('/^\s*\/\/ ?/m', '', $tester->getDisplay(true)));
         $this->assertStringContainsString('via the symfony console messenger:stop-workers', $display);
+    }
+
+    public function testInvalidReceiverWeight()
+    {
+        $locator = new Container();
+        $locator->set('a', new DummyReceiver([]));
+        $tester = new CommandTester(new ConsumeMessagesCommand(new RoutableMessageBus(new Container()), $locator, new EventDispatcher()));
+
+        $this->expectException(InvalidOptionException::class);
+        $this->expectExceptionMessage('an integer priority and a positive weight, got "a=1:0"');
+        $tester->execute(['receivers' => ['a'], '--priority' => ['a=1:0'], '--stop-when-empty' => true]);
+    }
+
+    public function testReceiverPriorities()
+    {
+        $locator = new Container();
+        foreach (['low', 'a:1', 'a'] as $name) {
+            $envelope = new Envelope(new \stdClass(), [new BusNameStamp('bus')]);
+            $locator->set($name, new DummyReceiver([[$envelope], [$envelope], [$envelope]]));
+        }
+
+        $buses = new Container();
+        $buses->set('bus', new MessageBus());
+        $dispatcher = new EventDispatcher();
+        $order = [];
+        $dispatcher->addListener(WorkerMessageReceivedEvent::class, static function (WorkerMessageReceivedEvent $event) use (&$order) {
+            $order[] = $event->getReceiverName();
+        });
+        $tester = new CommandTester(new ConsumeMessagesCommand(new RoutableMessageBus($buses), $locator, $dispatcher));
+        $tester->execute(['receivers' => ['low', 'a:1', 'a'], '--priority' => ['a:1=1:2', 'a=1'], '--stop-when-empty' => true]);
+
+        $tester->assertCommandIsSuccessful();
+        $this->assertSame(['a:1', 'a:1', 'a', 'a:1', 'a', 'a', 'low', 'low', 'low'], $order);
     }
 
     public function testRunWithBusOption()

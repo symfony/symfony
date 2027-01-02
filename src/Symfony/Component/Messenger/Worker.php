@@ -49,6 +49,7 @@ use Symfony\Component\Messenger\Transport\Receiver\ConnectionKeepaliveReceiverIn
 use Symfony\Component\Messenger\Transport\Receiver\KeepaliveReceiverInterface;
 use Symfony\Component\Messenger\Transport\Receiver\QueueReceiverInterface;
 use Symfony\Component\Messenger\Transport\Receiver\ReceiverInterface;
+use Symfony\Component\Messenger\Transport\Receiver\ReceiverSchedule;
 use Symfony\Component\Messenger\Transport\Receiver\ReleasableReceiverInterface;
 use Symfony\Component\RateLimiter\LimiterInterface;
 
@@ -107,6 +108,8 @@ class Worker
      *  * sleep (default: 1000000): Time in microseconds to sleep after no messages are found
      *  * time_limit: The time limit in seconds the worker can handle new messages
      *  * stop_when_empty (default: false): Whether to stop once the receivers have no message left (a receiver cooling down or failing to fetch counts as having none), after handling the messages in flight and the pending batches
+     *  * receiver_priorities: Integer priorities keyed by receiver name, highest first. When priorities or weights are set, receivers of equal priority (default: 0) take turns
+     *  * receiver_weights: Number of consecutive non-empty batches per turn, keyed by receiver name (default: 1)
      *  * queues: The queue names to consume from, instead of consuming from all queues. When this is used, all receivers must implement the QueueReceiverInterface
      */
     public function run(array $options = []): void
@@ -116,6 +119,9 @@ class Worker
             'time_limit' => null,
             'stop_when_empty' => false,
         ], $options);
+        $schedule = ($options['receiver_priorities'] ?? []) || ($options['receiver_weights'] ?? [])
+            ? new ReceiverSchedule($this->receivers, $options['receiver_priorities'] ?? [], $options['receiver_weights'] ?? [])
+            : null;
         $queueNames = $options['queues'] ?? null;
         $endTime = null !== $options['time_limit'] ? $this->now() + $options['time_limit'] : null;
         $bufferedEnvelopes = [];
@@ -159,7 +165,7 @@ class Worker
 
                     // drain buffered envelopes first: they are already off the broker and must not
                     // be starved by fetching new messages from higher-priority receivers
-                    $receivers = $bufferedEnvelopes ? array_intersect_key($this->receivers, $bufferedEnvelopes) + $this->receivers : $this->receivers;
+                    $receivers = $bufferedEnvelopes ? array_intersect_key($this->receivers, $bufferedEnvelopes) + $this->receivers : ($schedule?->receivers() ?? $this->receivers);
 
                     foreach ($receivers as $transportName => $receiver) {
                         if ($envelopes = $bufferedEnvelopes[$transportName] ?? null) {
@@ -207,6 +213,9 @@ class Worker
                             }
 
                             $envelopes->rewind();
+                            if ($schedule && $envelopes->valid()) {
+                                $schedule->fetched($transportName);
+                            }
                         }
 
                         for (; $envelopes->valid(); $envelopes->next()) {

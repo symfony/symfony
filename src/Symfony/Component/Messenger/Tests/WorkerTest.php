@@ -530,6 +530,41 @@ class WorkerTest extends TestCase
         $this->assertSame(4, $receiver->getAcknowledgeCount());
     }
 
+    #[TestWith([[], ['low', 'a1', 'a2', 'a3', 'a4', 'b1', 'b2']])]
+    #[TestWith([['receiver_priorities' => ['a' => 1, 'b' => 1]], ['a1', 'a2', 'b1', 'a3', 'b2', 'a4', 'low']])]
+    #[TestWith([['receiver_weights' => ['a' => 2], 'receiver_priorities' => ['a' => 1, 'b' => 1]], ['a1', 'a2', 'a3', 'b1', 'a4', 'b2', 'low']])]
+    public function testReceiverPriorityAndWeightApplyToBatches(array $options, array $expected)
+    {
+        $receivers = [
+            'low' => new DummyReceiver([[new Envelope(new DummyMessage('low'))]]),
+            'a' => new DummyReceiver([
+                [new Envelope(new DummyMessage('a1')), new Envelope(new DummyMessage('a2'))],
+                [new Envelope(new DummyMessage('a3'))],
+                [new Envelope(new DummyMessage('a4'))],
+            ]),
+            'b' => new DummyReceiver([[new Envelope(new DummyMessage('b1'))], [new Envelope(new DummyMessage('b2'))]]),
+        ];
+        $strategy = new PausingExecutionStrategy();
+        $worker = new Worker($receivers, new MessageBus(), null, null, null, new MockClock(), $strategy);
+        $worker->run($options + ['fetch_size' => 2, 'stop_when_empty' => true]);
+
+        $this->assertSame($expected, $strategy->executed);
+    }
+
+    public function testEmptyReceiverDoesNotBlockOtherReceiversOfTheSamePriority()
+    {
+        $receivers = [
+            'a' => new DummyReceiver([[], [new Envelope(new DummyMessage('a'))]]),
+            'b' => new DummyReceiver([[new Envelope(new DummyMessage('b1'))], [new Envelope(new DummyMessage('b2'))]]),
+            'c' => new DummyReceiver([[new Envelope(new DummyMessage('c'))]]),
+        ];
+        $strategy = new PausingExecutionStrategy();
+        $worker = new Worker($receivers, new MessageBus(), null, null, null, new MockClock(), $strategy);
+        $worker->run(['receiver_priorities' => ['a' => 0], 'stop_when_empty' => true]);
+
+        $this->assertSame(['b1', 'c', 'a', 'b2'], $strategy->executed);
+    }
+
     public function testDrainedBufferedEnvelopesDoNotDelayHigherPriorityReceivers()
     {
         $highPriorityReceiver = new DummyReceiver([

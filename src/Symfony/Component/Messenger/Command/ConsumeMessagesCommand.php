@@ -83,6 +83,7 @@ class ConsumeMessagesCommand extends Command implements SignalableCommandInterfa
                 new InputOption('stop-when-empty', null, InputOption::VALUE_NONE, 'Stop the worker once the transports have no message left instead of waiting for new ones'),
                 new InputOption('sleep', null, InputOption::VALUE_REQUIRED, 'Seconds to sleep before asking for new messages after no messages were found', 1),
                 new InputOption('bus', 'b', InputOption::VALUE_REQUIRED, 'Name of the bus to which received messages should be dispatched (if not passed, bus is determined automatically)'),
+                new InputOption('priority', null, InputOption::VALUE_REQUIRED | InputOption::VALUE_IS_ARRAY, 'Poll receivers by priority, highest first, rotating between ties (receiver=priority[:weight])'),
                 new InputOption('queues', null, InputOption::VALUE_REQUIRED | InputOption::VALUE_IS_ARRAY, 'Limit receivers to only consume from the specified queues'),
                 new InputOption('no-reset', null, InputOption::VALUE_OPTIONAL, 'Do not reset container services after each message, or pass a number to reset every N messages', false),
                 new InputOption('all', null, InputOption::VALUE_NONE, 'Consume messages from all receivers'),
@@ -135,6 +136,12 @@ class ConsumeMessagesCommand extends Command implements SignalableCommandInterfa
                 messages didn't originate from Messenger:
 
                     <info>%command.invocation% <receiver-name> --bus=event_bus</info>
+
+                Use <info>--priority</info> to rotate between receivers of equal priority (default: 0).
+                The optional weight sets the number of consecutive batches per turn (default: 1).
+                Here, two batches from a alternate with one from b before falling back to c:
+
+                    <info>%command.invocation% a b c --priority=a=1:2 --priority=b=1</info>
 
                 Use the <info>--queues</info> option to limit a receiver to only certain queues (only supported by some receivers):
 
@@ -273,6 +280,19 @@ class ConsumeMessagesCommand extends Command implements SignalableCommandInterfa
             }
         }
 
+        $priorities = $weights = [];
+        foreach ($input->getOption('priority') as $value) {
+            preg_match('/^(.+)=([^:=]+)(?::([^:=]+))?$/D', $value, $parts);
+            $priority = filter_var($parts[2] ?? null, \FILTER_VALIDATE_INT);
+            $weight = filter_var($parts[3] ?? 1, \FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+            if (!isset($parts[1], $receivers[$parts[1]]) || false === $priority || false === $weight) {
+                throw new InvalidOptionException(\sprintf('Expected "receiver=priority[:weight]" with a selected receiver, an integer priority and a positive weight, got "%s".', $value));
+            }
+
+            $priorities[$parts[1]] = $priority;
+            $weights[$parts[1]] = $weight;
+        }
+
         $resetInterval = match ($resetInterval = $input->getOption('no-reset')) {
             false => 1,
             null => 0,
@@ -379,6 +399,8 @@ class ConsumeMessagesCommand extends Command implements SignalableCommandInterfa
             'sleep' => $input->getOption('sleep') * 1000000,
             'time_limit' => null !== $timeLimit ? (int) $timeLimit : null,
             'stop_when_empty' => $stopWhenEmpty,
+            'receiver_priorities' => $priorities,
+            'receiver_weights' => $weights,
         ];
         if ($queues = $input->getOption('queues')) {
             $options['queues'] = $queues;

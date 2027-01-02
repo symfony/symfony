@@ -4,6 +4,7 @@ CHANGELOG
 8.3
 ---
 
+ * Add `--priority` to `messenger:consume` for weighted round-robin polling within receiver priority groups
  * Show the number of in-flight messages in `messenger:stats` for transports that provide it
  * Add `--format=json` to `debug:messenger`
  * Add `ReleasableReceiverInterface` to let the worker give back to the transport the messages it fetched but did not start handling when it stops

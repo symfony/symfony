@@ -13,6 +13,7 @@ namespace Symfony\Component\AssetMapper\Tests;
 
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\AssetMapper\AssetMapperRepository;
+use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\Finder\Glob;
 
 class AssetMapperRepositoryTest extends TestCase
@@ -65,6 +66,46 @@ class AssetMapperRepositoryTest extends TestCase
         $this->assertSame(realpath(__DIR__.'/Fixtures/dir2/subdir/file5.js'), $repository->find('dir2_namespace/subdir/file5.js'));
         // non-namespaced path does not work
         $this->assertNull($repository->find('file4.js'));
+    }
+
+    public function testFindWithSymlinks()
+    {
+        $filesystem = new Filesystem();
+        $dir = sys_get_temp_dir().'/sf_asset_mapper_'.bin2hex(random_bytes(5));
+        $filesystem->mkdir($dir.'/assets');
+
+        try {
+            $filesystem->symlink(__DIR__.'/Fixtures/dir2', $dir.'/assets/linked');
+            $repository = new AssetMapperRepository([$dir.'/assets' => ''], $dir);
+
+            $this->assertSame(realpath(__DIR__.'/Fixtures/dir2/file4.js'), $repository->find('linked/file4.js'));
+        } finally {
+            $filesystem->remove($dir);
+        }
+    }
+
+    /**
+     * @dataProvider provideLogicalPathsThatAreNotAssets
+     */
+    public function testFindReturnsNullForFilesThatAreNotAssets(string $logicalPath)
+    {
+        $repository = new AssetMapperRepository([
+            'assets' => '',
+            'dir1' => 'some_namespace',
+        ], __DIR__.'/Fixtures', ['{/assets/vendor/lodash/}']);
+
+        $this->assertNull($repository->find($logicalPath));
+    }
+
+    public static function provideLogicalPathsThatAreNotAssets(): iterable
+    {
+        yield 'outside of the directory' => ['../dir2/file4.js'];
+        yield 'outside of the directory, from a subdirectory' => ['vendor/../../dir2/file4.js'];
+        yield 'outside of the directory of a namespace' => ['some_namespace/../dir2/file4.js'];
+        yield 'PHP file' => ['vendor/installed.php'];
+        yield 'PHP file outside of the directory' => ['../importmap.php'];
+        yield 'excluded directory' => ['vendor/lodash/lodash.index.js'];
+        yield 'excluded directory, other spelling' => ['vendor/./lodash//lodash.index.js'];
     }
 
     public function testFindLogicalPath()

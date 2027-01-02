@@ -12,6 +12,7 @@
 namespace Symfony\Component\AssetMapper;
 
 use Symfony\Component\Filesystem\Filesystem;
+use Symfony\Component\Filesystem\Path;
 use Symfony\Component\Finder\Iterator\RecursiveDirectoryIterator;
 
 /**
@@ -54,8 +55,8 @@ class AssetMapperRepository
                 $localLogicalPath = substr($logicalPath, \strlen($namespace) + 1);
             }
 
-            $file = rtrim($path, '/').'/'.$localLogicalPath;
-            if (is_file($file) && !$this->isExcluded($file)) {
+            $file = Path::canonicalize($path.'/'.$localLogicalPath);
+            if (Path::isBasePath($path, $file) && is_file($file) && !$this->isExcluded($file)) {
                 return realpath($file);
             }
         }
@@ -111,11 +112,6 @@ class AssetMapperRepository
                 }
 
                 if ($this->isExcluded($file->getPathname())) {
-                    continue;
-                }
-
-                // avoid potentially exposing PHP files
-                if ('php' === $file->getExtension()) {
                     continue;
                 }
 
@@ -193,6 +189,7 @@ class AssetMapperRepository
             return true;
         }
 
-        return false;
+        // avoid potentially exposing PHP files
+        return 'php' === pathinfo($filesystemPath, \PATHINFO_EXTENSION);
     }
 }

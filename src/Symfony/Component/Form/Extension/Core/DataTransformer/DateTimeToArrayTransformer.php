@@ -114,15 +114,15 @@ class DateTimeToArrayTransformer extends BaseDateTimeTransformer
             throw new TransformationFailedException(\sprintf('The fields "%s" should not be empty.', implode('", "', $emptyFields)));
         }
 
-        if (isset($value['month']) && (!ctype_digit((string) $value['month']) || 0 === (int) $value['month'])) {
+        if (isset($value['month']) && (!ctype_digit((string) $value['month']) || 2 < \strlen($value['month']) || 0 === (int) $value['month'])) {
             throw new TransformationFailedException('This month is invalid.');
         }
 
-        if (isset($value['day']) && (!ctype_digit((string) $value['day']) || 0 === (int) $value['day'])) {
+        if (isset($value['day']) && (!ctype_digit((string) $value['day']) || 2 < \strlen($value['day']) || 0 === (int) $value['day'])) {
             throw new TransformationFailedException('This day is invalid.');
         }
 
-        if (isset($value['year']) && (!ctype_digit((string) $value['year']) || 0 === (int) $value['year'])) {
+        if (isset($value['year']) && (!ctype_digit((string) $value['year']) || 4 < \strlen($value['year']) || 0 === (int) $value['year'])) {
             throw new TransformationFailedException('This year is invalid.');
         }
 

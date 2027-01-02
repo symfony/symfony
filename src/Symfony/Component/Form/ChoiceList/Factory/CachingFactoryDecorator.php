@@ -50,7 +50,7 @@ class CachingFactoryDecorator implements ChoiceListFactoryInterface, ResetInterf
     public static function generateHash(mixed $value, string $namespace = ''): string
     {
         if (\is_object($value)) {
-            $value = spl_object_id($value);
+            $value = (object) [spl_object_id($value)];
         } elseif (\is_array($value)) {
             $value = self::replaceObjectsWithIds($value) ?? $value;
         }
@@ -234,7 +234,8 @@ class CachingFactoryDecorator implements ChoiceListFactoryInterface, ResetInterf
         $ids = [];
         foreach ($values as $key => $value) {
             if (\is_object($value)) {
-                $ids[$key] = spl_object_id($value);
+                // wrap the id in an object, so that it differs from an integer or a string of the array
+                $ids[$key] = (object) [spl_object_id($value)];
             } elseif (\is_array($value) && null !== $value = self::replaceObjectsWithIds($value, 1 + $depth)) {
                 $ids[$key] = $value;
             }

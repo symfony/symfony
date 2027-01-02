@@ -37,6 +37,8 @@ use Symfony\Component\Messenger\Bridge\AmpSql\Transport\AmpSqlTransportFactory;
 use Symfony\Component\Messenger\Bridge\Amqp\Transport\AmqpTransportFactory;
 use Symfony\Component\Messenger\Bridge\Beanstalkd\Transport\BeanstalkdTransportFactory;
 use Symfony\Component\Messenger\Bridge\Doctrine\Inbox\DoctrineInbox;
+use Symfony\Component\Messenger\Bridge\Kafka\Transport\KafkaTransport;
+use Symfony\Component\Messenger\Bridge\Kafka\Transport\KafkaTransportFactory;
 use Symfony\Component\Messenger\Bridge\MongoDb\Transport\MongoDbTransportFactory;
 use Symfony\Component\Messenger\Bridge\Redis\Transport\RedisTransportFactory;
 use Symfony\Component\Messenger\DependencyInjection\MessengerPass;
@@ -56,6 +58,7 @@ use Symfony\Component\Messenger\Transport\Sender\OutboxSender;
 use Symfony\Component\Messenger\Transport\Serialization\ClaimCheckSerializer;
 use Symfony\Component\Messenger\Transport\Serialization\IdentityStampHeaderMapper;
 use Symfony\Component\Messenger\Transport\Serialization\InteropSerializer;
+use Symfony\Component\Messenger\Transport\Serialization\PhpSerializer;
 use Symfony\Component\Messenger\Transport\Serialization\SigningSerializer;
 use Symfony\Component\Messenger\Transport\Serialization\StampHeaderMapperInterface;
 use Symfony\Component\Messenger\Transport\TransportFactory;
@@ -122,6 +125,10 @@ class MessengerBundleExtensionTest extends TestCase
 
         if (class_exists(BeanstalkdTransportFactory::class)) {
             $expectedFactories[] = 'messenger.transport.beanstalkd.factory';
+        }
+
+        if (class_exists(KafkaTransportFactory::class)) {
+            $expectedFactories[] = 'messenger.transport.kafka.factory';
         }
 
         if (class_exists(MongoDbTransportFactory::class)) {
@@ -718,6 +725,25 @@ class MessengerBundleExtensionTest extends TestCase
                 ],
             ]);
         });
+    }
+
+    public function testKafkaTransportWithDefaultRetryStrategy()
+    {
+        if (!class_exists(KafkaTransportFactory::class)) {
+            $this->markTestSkipped('The Kafka bridge is not installed.');
+        }
+
+        $container = $this->createContainer();
+        $container->setAlias('test.kafka_factory', 'messenger.transport.kafka.factory')->setPublic(true);
+        $container->loadFromExtension('messenger', [
+            'transports' => ['orders' => ['dsn' => 'kafka://localhost:9092/orders', 'options' => ['group_id' => 'erp']]],
+        ]);
+        $container->compile(true);
+
+        $arguments = $container->getDefinition('messenger.transport.orders')->getArguments();
+        $factory = $container->get('test.kafka_factory');
+        $transport = $factory->createTransport($arguments[0], $arguments[1], new PhpSerializer());
+        $this->assertInstanceOf(KafkaTransport::class, $transport);
     }
 
     public function testMessengerTransportConsumableOptionResolvesEnvVars()

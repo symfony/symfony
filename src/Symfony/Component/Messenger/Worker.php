@@ -227,6 +227,8 @@ class Worker
                             }
 
                             $this->handleMessage($envelope, $transportName, $receipt, $options['bus_name'] ?? null);
+                            // A receiver may track a delivery until the worker drops its last reference.
+                            unset($envelope);
                             $this->eventDispatcher?->dispatch(new WorkerRunningEvent($this, false));
 
                             if ($this->messageExecutionStrategy->shouldPauseConsumption()) {

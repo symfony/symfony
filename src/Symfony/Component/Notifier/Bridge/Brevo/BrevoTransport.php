@@ -29,6 +29,9 @@ final class BrevoTransport extends AbstractTransport
 {
     protected const HOST = 'api.brevo.com';
 
+    // The GSM alphabet, and the letters that Brevo replaces with their plain version
+    private const NON_UNICODE_TEXT = '/^[\n\f\r -_a-~¡£¤¥§¿ÄÅÆÇÉÑÖØÜßàäåæèéìñòöøùüΓΔΘΛΞΠΣΦΨΩ€ÀÂÈÊËÎÏÔŒÙÛŸâçêëîïôœûÿ]*$/Du';
+
     public function __construct(
         #[\SensitiveParameter] private readonly string $apiKey,
         private readonly string $sender,
@@ -66,6 +69,8 @@ final class BrevoTransport extends AbstractTransport
             'sender' => $sender,
             'recipient' => $message->getPhone(),
             'content' => $message->getSubject(),
+            // By default, other characters like emojis or Cyrillic letters are lost
+            'unicodeEnabled' => $options['unicodeEnabled'] ?? !preg_match(self::NON_UNICODE_TEXT, $message->getSubject()),
         ];
         if (isset($options['webUrl'])) {
             $body['webUrl'] = $options['webUrl'];

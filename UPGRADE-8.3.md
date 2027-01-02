@@ -20,6 +20,8 @@ AssetMapper
 BrowserKit
 ----------
 
+ * `HttpBrowser` sends all the cookies that match the request, including several cookies with the same name, as browsers do.
+   The cookies with the longest paths come first. When the paths have the same length, the oldest cookies come first.
  * `AbstractBrowser::setMaxRedirects()` now allows the given number of redirects. Before, `setMaxRedirects(1)` followed two redirects.
    If a test fails with "The maximum number (1) of redirections was reached.", increase the limit by one.
 

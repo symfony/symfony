@@ -4,6 +4,7 @@ CHANGELOG
 8.3
 ---
 
+ * Add `CookieJar::allForUri()` and send cookies with duplicate names in path and creation order
  * Make `AbstractBrowser::setMaxRedirects()` allow the given number of redirects instead of one more
 
 8.2

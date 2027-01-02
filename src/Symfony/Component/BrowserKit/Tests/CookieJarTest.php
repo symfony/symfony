@@ -148,6 +148,88 @@ class CookieJarTest extends TestCase
         $this->assertNull($cookieJar->get('foo'), '->get() returns null if the cookie is expired');
     }
 
+    public function testResponseCookiesReplaceCookiesSetForTheSameHost()
+    {
+        $cookieJar = new CookieJar();
+        $cookieJar->set(new Cookie('sid', 'seeded', null, '/', 'example.com'));
+        $cookieJar->set(new Cookie('flavor', 'chocolate', null, '/', 'example.com'));
+        $cookieJar->updateFromSetCookie(['sid=regenerated; Path=/', 'flavor=deleted; Max-Age=0; Path=/'], 'https://example.com/');
+
+        $this->assertSame(['sid' => 'regenerated'], $cookieJar->allValues('https://example.com/'));
+    }
+
+    public function testAllForUriKeepsDuplicateNamesInPathAndCreationOrder()
+    {
+        $cookieJar = new CookieJar();
+        $cookieJar->updateFromSetCookie(['sid=root; Domain=example.com; Path=/'], 'https://www.example.com/');
+        $cookieJar->updateFromSetCookie(['sid=deep; Path=/login'], 'https://www.example.com/');
+        $cookieJar->updateFromSetCookie(['later=value; Path=/'], 'https://www.example.com/');
+        $cookieJar->updateFromSetCookie(['sid=replaced; Domain=example.com; Path=/'], 'https://www.example.com/');
+
+        $this->assertSame(['deep', 'replaced', 'value'], array_map(static fn (Cookie $cookie) => $cookie->getValue(), $cookieJar->allForUri('https://www.example.com/login')));
+        $this->assertSame(['sid' => 'deep', 'later' => 'value'], $cookieJar->allValues('https://www.example.com/login'));
+    }
+
+    public function testAllForUriFiltersCookies()
+    {
+        $cookieJar = new CookieJar();
+        $cookieJar->updateFromSetCookie(['host=value', 'secure=value; Secure', 'other=value; Path=/other', 'expired=value; Max-Age=0'], 'https://example.com/');
+        $cookieJar->updateFromSetCookie(['foreign=value'], 'https://other.example/');
+        $cookieJar->set(new Cookie('artificial', 'value'));
+
+        $this->assertSame(['host', 'artificial'], array_map(static fn (Cookie $cookie) => $cookie->getName(), $cookieJar->allForUri('http://example.com/')));
+        $this->assertSame(['artificial'], array_map(static fn (Cookie $cookie) => $cookie->getName(), $cookieJar->allForUri('https://www.example.com/')));
+    }
+
+    public function testAllForUriPreservesCreationOrderAfterSerialization()
+    {
+        $cookieJar = new CookieJar();
+        $cookieJar->updateFromSetCookie(['first=old'], 'https://www.example.com/');
+        $cookieJar->updateFromSetCookie(['second=old; Domain=example.com'], 'https://www.example.com/');
+        $cookieJar->updateFromSetCookie(['third=old'], 'https://www.example.com/');
+        $cookieJar = unserialize(serialize($cookieJar));
+
+        $this->assertSame(['first', 'second', 'third'], array_map(static fn (Cookie $cookie) => $cookie->getName(), $cookieJar->allForUri('https://www.example.com/')));
+    }
+
+    public function testAllForUriUpdatesCreationOrderAfterRemoval()
+    {
+        $cookieJar = new CookieJar();
+        $cookieJar->updateFromSetCookie(['first=expired; Max-Age=0', 'second=value'], 'https://example.com/');
+
+        $this->assertCount(1, $cookieJar->allForUri('https://example.com/'));
+
+        $cookieJar->updateFromSetCookie(['first=new'], 'https://example.com/');
+
+        $this->assertSame(['second', 'first'], array_map(static fn (Cookie $cookie) => $cookie->getName(), $cookieJar->allForUri('https://example.com/')));
+
+        $cookieJar->expire('second');
+        $cookieJar->updateFromSetCookie(['second=new'], 'https://example.com/');
+
+        $this->assertSame(['first', 'second'], array_map(static fn (Cookie $cookie) => $cookie->getName(), $cookieJar->allForUri('https://example.com/')));
+
+        $cookieJar->clear();
+        $cookieJar->updateFromSetCookie(['second=new', 'first=new'], 'https://example.com/');
+
+        $this->assertSame(['second', 'first'], array_map(static fn (Cookie $cookie) => $cookie->getName(), $cookieJar->allForUri('https://example.com/')));
+    }
+
+    public function testAllForUriAcceptsCookiesStoredByChildClasses()
+    {
+        $cookieJar = new class extends CookieJar {
+            public function __construct()
+            {
+                $this->cookieJar['example.com']['/'] = [
+                    'first' => new Cookie('first', 'value', null, '/', 'example.com'),
+                    'second' => new Cookie('second', 'value', null, '/', 'example.com'),
+                ];
+            }
+        };
+        $cookieJar->set(new Cookie('third', 'value', null, '/', 'example.com'));
+
+        $this->assertSame(['first', 'second', 'third'], array_map(static fn (Cookie $cookie) => $cookie->getName(), $cookieJar->allForUri('https://example.com/')));
+    }
+
     public function testExpire()
     {
         $cookieJar = new CookieJar();

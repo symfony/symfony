@@ -494,11 +494,24 @@ class Email extends Message
         }
         $names = array_unique($references);
 
+        $embeddedNames = [];
+        foreach ($this->attachments as $part) {
+            if ('inline' === $part->getDisposition()) {
+                $embeddedNames[$part->getName() ?? ''] = true;
+                $embeddedNames[$part->hasContentId() ? $part->getContentId() : ''] = true;
+            }
+        }
+
         $otherParts = $relatedParts = [];
         $cidReplacements = [];
         foreach ($this->attachments as $part) {
+            $isEmbedded = 'inline' === $part->getDisposition();
             foreach ($names as $name) {
                 if ($name !== $part->getName() && (!$part->hasContentId() || $name !== $part->getContentId())) {
+                    continue;
+                }
+                // a regular attachment that has the name of an embedded image remains an attachment
+                if (!$isEmbedded && (isset($embeddedNames[$name]) || isset($relatedParts[$name]))) {
                     continue;
                 }
                 if (isset($relatedParts[$name])) {

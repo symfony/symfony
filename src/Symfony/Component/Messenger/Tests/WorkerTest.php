@@ -798,6 +798,42 @@ class WorkerTest extends TestCase
         $worker->stop();
     }
 
+    public function testBatchHandlerThatThrowsOnlyFailsItsMessage()
+    {
+        $receiver = new DummyReceiver([
+            [new Envelope(new DummyMessage('Hey'))],
+            [new Envelope(new DummyMessage('Invalid'))],
+            [new Envelope(new DummyMessage('Bob'))],
+        ]);
+
+        $handler = new class extends DummyBatchHandler {
+            public function __invoke(DummyMessage $message, ?Acknowledger $ack = null)
+            {
+                if ('Invalid' === $message->getMessage()) {
+                    throw new \InvalidArgumentException('Invalid message.');
+                }
+
+                return parent::__invoke($message, $ack);
+            }
+        };
+
+        $bus = new MessageBus([new HandleMessageMiddleware(new HandlersLocator([DummyMessage::class => [new HandlerDescriptor($handler)]]))]);
+
+        $failures = [];
+        $dispatcher = new EventDispatcher();
+        $dispatcher->addListener(WorkerMessageFailedEvent::class, static function (WorkerMessageFailedEvent $event) use (&$failures) {
+            $failures[] = [$event->getEnvelope()->getMessage()->getMessage(), $event->getThrowable()->getPrevious()::class];
+        });
+        $dispatcher->addSubscriber(new StopWorkerOnMessageLimitListener(3));
+
+        (new Worker(['transport' => $receiver], $bus, $dispatcher, null, null, new MockClock()))->run();
+
+        $this->assertSame([['Invalid', \InvalidArgumentException::class]], $failures);
+        $this->assertSame(1, $receiver->getRejectCount());
+        $this->assertSame(2, $receiver->getAcknowledgeCount());
+        $this->assertEquals([new DummyMessage('Hey'), new DummyMessage('Bob')], $handler->processedMessages);
+    }
+
     public function testBatchProcessing()
     {
         $expectedMessages = [

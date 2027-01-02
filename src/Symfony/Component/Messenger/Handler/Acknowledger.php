@@ -21,6 +21,7 @@ class Acknowledger
     private ?\Closure $ack;
     private \Throwable|false|null $error = null;
     private mixed $result = null;
+    private bool $released = false;
 
     /**
      * @param \Closure(\Throwable|null, mixed):void|null $ack
@@ -45,6 +46,16 @@ class Acknowledger
         $this->doAck($error);
     }
 
+    /**
+     * Allows the handler to not call this acknowledger, because it threw an exception that gives the message its outcome.
+     *
+     * @internal
+     */
+    public function release(): void
+    {
+        $this->released = true;
+    }
+
     public function getError(): ?\Throwable
     {
         return $this->error ?: null;
@@ -62,7 +73,7 @@ class Acknowledger
 
     public function __destruct()
     {
-        if (null !== $this->ack) {
+        if (null !== $this->ack && !$this->released) {
             throw new LogicException(\sprintf('The acknowledger was not called by the "%s" batch handler.', $this->handlerClass));
         }
     }

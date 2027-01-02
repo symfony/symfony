@@ -54,6 +54,7 @@ class CollectionType extends AbstractType
             $options['keep_as_list'],
             null,
             $options['entry_name'],
+            $options['reuse_entry_prototype'],
         );
 
         $builder->addEventSubscriber($resizeListener);
@@ -116,6 +117,7 @@ class CollectionType extends AbstractType
             'invalid_message' => 'The collection is invalid.',
             'keep_as_list' => false,
             'inherit_required' => true,
+            'reuse_entry_prototype' => false,
         ]);
 
         $resolver->setNormalizer('entry_options', $entryOptionsNormalizer);
@@ -125,6 +127,8 @@ class CollectionType extends AbstractType
         $resolver->setAllowedTypes('prototype_options', 'array');
         $resolver->setAllowedTypes('keep_as_list', ['bool']);
         $resolver->setAllowedTypes('inherit_required', ['bool']);
+        $resolver->setAllowedTypes('reuse_entry_prototype', 'bool');
+        $resolver->setInfo('reuse_entry_prototype', 'Reuse entry configuration for rows added during submission. Enable only if the entry type, child types and extensions can share their configuration across rows.');
     }
 
     public function getBlockPrefix(): string

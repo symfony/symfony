@@ -41,6 +41,31 @@ class RedisTagAwareAdapterTest extends RedisAdapterTest
         return $adapter;
     }
 
+    public function testInvalidateItemSavedDuringDeletion()
+    {
+        $pool = new class(self::$redis, str_replace('\\', '.', __CLASS__), $this->createCachePool()) extends RedisTagAwareAdapter {
+            public function __construct($redis, string $namespace, private RedisTagAwareAdapter $pool)
+            {
+                parent::__construct($redis, $namespace);
+            }
+
+            protected function doDeleteTagRelations(array $tagData): bool
+            {
+                $this->pool->save($this->pool->getItem('product')->set('new')->tag('catalog'));
+
+                return parent::doDeleteTagRelations($tagData);
+            }
+        };
+        $pool->save($pool->getItem('product')->set('old')->tag(['catalog', 'sale']));
+        $pool->save($pool->getItem('other')->set('old')->tag('catalog'));
+
+        $this->assertTrue($pool->deleteItems(['product', 'other']));
+        $this->assertFalse($pool->hasItem('other'));
+
+        $this->assertTrue($pool->invalidateTags(['catalog']));
+        $this->assertFalse($pool->hasItem('product'));
+    }
+
     public function testInvalidateTagsOnlyAccessesDeclaredKeys()
     {
         $redis = RedisAdapter::createConnection('redis://'.getenv('REDIS_HOST'), ['class' => StrictKeysRedis::class]);

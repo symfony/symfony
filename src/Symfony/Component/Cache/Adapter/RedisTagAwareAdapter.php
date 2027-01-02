@@ -187,6 +187,10 @@ class RedisTagAwareAdapter extends AbstractTagAwareAdapter
                 array_unshift($idList, $tagId);
                 yield 'sRem' => $idList;
             }
+            // Items that were saved again after their deletion just lost these links, delete them too
+            foreach (array_unique(array_merge(...array_values($tagData))) as $id) {
+                yield 'del' => [$id];
+            }
         });
         foreach ($results as $result) {
             // no-op

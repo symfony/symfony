@@ -45,6 +45,27 @@ class FilesystemTagAwareAdapterTest extends FilesystemAdapterTest
         $this->assertFalse($pool->hasItem('product'));
     }
 
+    public function testInvalidateItemSavedDuringDeletion()
+    {
+        $pool = new class extends FilesystemTagAwareAdapter {
+            protected function doDeleteTagRelations(array $tagData): bool
+            {
+                $pool = new self();
+                $pool->save($pool->getItem('product')->set('new')->tag('catalog'));
+
+                return parent::doDeleteTagRelations($tagData);
+            }
+        };
+        $pool->save($pool->getItem('product')->set('old')->tag('catalog'));
+        $pool->save($pool->getItem('other')->set('old')->tag('catalog'));
+
+        $this->assertTrue($pool->deleteItems(['product', 'other']));
+        $this->assertFalse($pool->hasItem('other'));
+
+        $this->assertTrue($pool->invalidateTags(['catalog']));
+        $this->assertFalse($pool->hasItem('product'));
+    }
+
     public function testFailedRemovalOfExpiredItemFailsCommitTagAware()
     {
         $pool = new class extends FilesystemTagAwareAdapter {

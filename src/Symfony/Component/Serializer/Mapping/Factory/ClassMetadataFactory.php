@@ -11,6 +11,8 @@
 
 namespace Symfony\Component\Serializer\Mapping\Factory;
 
+use Symfony\Component\Serializer\Exception\MappingException;
+use Symfony\Component\Serializer\Mapping\AttributeMetadata;
 use Symfony\Component\Serializer\Mapping\ClassMetadata;
 use Symfony\Component\Serializer\Mapping\ClassMetadataInterface;
 use Symfony\Component\Serializer\Mapping\Loader\LoaderInterface;
@@ -55,6 +57,21 @@ class ClassMetadataFactory implements ClassMetadataFactoryInterface
         // Include metadata from all implemented interfaces
         foreach ($reflectionClass->getInterfaces() as $interface) {
             $classMetadata->merge($this->getMetadataFor($interface->name));
+        }
+
+        $prefixes = [];
+        foreach ($classMetadata->getAttributesMetadata() as $attribute) {
+            if (!$attribute instanceof AttributeMetadata || null === $prefix = $attribute->getUnwrappedPrefix()) {
+                continue;
+            }
+
+            foreach ($prefixes as $otherPrefix) {
+                if (str_starts_with($prefix, $otherPrefix) || str_starts_with($otherPrefix, $prefix)) {
+                    throw new MappingException(\sprintf('Unwrapped prefixes "%s" and "%s" overlap in class "%s".', $prefix, $otherPrefix, $class));
+                }
+            }
+
+            $prefixes[] = $prefix;
         }
 
         return $this->loadedClasses[$class] = $classMetadata;

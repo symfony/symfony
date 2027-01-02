@@ -773,7 +773,24 @@ abstract class AbstractNormalizer implements NormalizerInterface, DenormalizerIn
      */
     protected function getAttributeDenormalizationContext(string $class, string $attribute, array $context): array
     {
-        $context['deserialization_path'] = PropertyPath::append($context['deserialization_path'] ?? '', $attribute);
+        $parentPath = $context['deserialization_path'] ?? '';
+        $parentPrefix = '';
+        if (isset($context['_unwrapped_path'])) {
+            [$parentPath, $parentPrefix, $format] = $context['_unwrapped_path'];
+            unset($context['_unwrapped_path']);
+
+            $name = $this->nameConverter?->normalize($attribute, $class, $format, $context) ?? $attribute;
+            $context['deserialization_path'] = PropertyPath::append($parentPath, $parentPrefix.$name);
+        } else {
+            $context['deserialization_path'] = PropertyPath::append($parentPath, $attribute);
+        }
+
+        if (isset($context['_unwrapped_properties'][$attribute])) {
+            [$prefix, $format] = $context['_unwrapped_properties'][$attribute];
+            $context['_unwrapped_path'] = [$parentPath, $parentPrefix.$prefix, $format];
+        }
+
+        unset($context['_unwrapped_properties']);
 
         if (null === $metadata = $this->getAttributeMetadata($class, $attribute)) {
             return $context;

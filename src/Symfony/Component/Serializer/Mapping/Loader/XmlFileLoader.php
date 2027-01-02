@@ -66,6 +66,10 @@ class XmlFileLoader extends FileLoader
                     $attributeMetadata->setSerializedName((string) $attribute['serialized-name']);
                 }
 
+                if (isset($attribute['unwrapped-prefix']) && $attributeMetadata instanceof AttributeMetadata) {
+                    $attributeMetadata->setUnwrappedPrefix((string) $attribute['unwrapped-prefix']);
+                }
+
                 if (isset($attribute['serialized-path'])) {
                     try {
                         $attributeMetadata->setSerializedPath(new PropertyPath((string) $attribute['serialized-path']));

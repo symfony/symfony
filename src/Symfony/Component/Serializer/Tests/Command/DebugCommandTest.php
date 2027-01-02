@@ -21,6 +21,7 @@ use Symfony\Component\Serializer\Mapping\Factory\ClassMetadataFactoryInterface;
 use Symfony\Component\Serializer\Mapping\Loader\AttributeLoader;
 use Symfony\Component\Serializer\Tests\Dummy\DummyClassOne;
 use Symfony\Component\Serializer\Tests\Dummy\DummyClassWithDiscriminatorMap;
+use Symfony\Component\Serializer\Tests\Dummy\DummyClassWithUnwrapped;
 use Symfony\Component\Serializer\Tests\Fixtures\Attributes\SerializedPerGroupWithContextDummy;
 
 /**
@@ -175,6 +176,38 @@ class DebugCommandTest extends TestCase
         $tester->execute(['class' => \stdClass::class], ['decorated' => false]);
 
         $this->assertStringContainsString('"<info>foo</info>"', $tester->getDisplay(true));
+    }
+
+    public function testOutputWithUnwrappedProperty()
+    {
+        $command = new DebugCommand(new ClassMetadataFactory(new AttributeLoader()));
+
+        $tester = new CommandTester($command);
+        $tester->execute(['class' => DummyClassWithUnwrapped::class], ['decorated' => false]);
+
+        $this->assertSame(<<<TXT
+
+            Symfony\Component\Serializer\Tests\Dummy\DummyClassWithUnwrapped
+            ----------------------------------------------------------------
+
+            +----------+------------------------------------+
+            | Property | Options                            |
+            +----------+------------------------------------+
+            | child    | [                                  |
+            |          |   "groups" => [],                  |
+            |          |   "maxDepth" => null,              |
+            |          |   "serializedNames" => [],         |
+            |          |   "serializedPaths" => [],         |
+            |          |   "ignore" => false,               |
+            |          |   "normalizationContexts" => [],   |
+            |          |   "denormalizationContexts" => [], |
+            |          |   "unwrappedPrefix" => "child_"    |
+            |          | ]                                  |
+            +----------+------------------------------------+
+
+            TXT,
+            $tester->getDisplay(true),
+        );
     }
 
     public function testOutputWithInvalidClassArgument()

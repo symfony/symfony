@@ -1,0 +1,8 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2027-01-02T15:21:29Z
+
+Good catch, thanks! I pushed two changes, with a test for each:
+
+- The constraints of the field are validated with the form as the object, like for other fields. A `Callback` that reads `$context->getObject()` got `null` and failed.
+- A constraint that belongs to several groups is reported only once.

@@ -37,6 +37,7 @@ use Symfony\Component\Serializer\Mapping\Factory\ClassMetadataFactoryInterface;
 use Symfony\Component\Serializer\NameConverter\NameConverterInterface;
 use Symfony\Component\TypeInfo\Exception\LogicException as TypeInfoLogicException;
 use Symfony\Component\TypeInfo\Type;
+use Symfony\Component\TypeInfo\Type\ArrayShapeType;
 use Symfony\Component\TypeInfo\Type\BuiltinType;
 use Symfony\Component\TypeInfo\Type\CollectionType;
 use Symfony\Component\TypeInfo\Type\IntersectionType;
@@ -1003,6 +1004,7 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
             // A type is skipped when a nested union skipped one, or when too many nested values were denormalized again
             $skip = $redo && ($work[3] > $start[3] || $work[2] - $start[2] > max(self::MAX_UNION_REDO_RATIO, \count($types)) * ($work[1] - $start[1] - $work[2] + $start[2]));
 
+            $unsealedShapeType = $t instanceof ArrayShapeType && !$t->isSealed() ? $t : null;
             $collectionKeyType = $collectionValueType = null;
             if ($t instanceof CollectionType) {
                 $collectionKeyType = $t->getCollectionKeyType();
@@ -1218,11 +1220,25 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
                         // object normalizers leave a scalar to the other types of the union instead of building an empty object from it
                         $childContext['_union_member'] = $type->isNullable();
                     }
+                    // the value type of an array shape does not describe its extra keys
+                    $extraData = $unsealedShapeType && \is_array($data) ? array_diff_key($data, $unsealedShapeType->getShape()) : [];
+                    $shapeData = $extraData ? array_diff_key($data, $extraData) : $data;
                     if ($skip) {
                         ++$work[3];
-                    } elseif ($this->serializer->supportsDenormalization($data, $class, $format, $childContext)) {
+                    } elseif ($this->serializer->supportsDenormalization($shapeData, $class, $format, $childContext)) {
                         $errorCount = \count($context['not_normalizable_value_exceptions'] ?? []);
-                        $value = $this->serializer->denormalize($data, $class, $format, $childContext);
+                        $value = $this->serializer->denormalize($shapeData, $class, $format, $childContext);
+
+                        if ($extraData) {
+                            $extraKeyType = $unsealedShapeType->getExtraKeyType();
+                            if ('xml' === $format && $extraKeyType->isIdentifiedBy(TypeIdentifier::STRING)) {
+                                // the extra data is not the only element of a collection
+                                $extraKeyType = Type::string();
+                            }
+
+                            $value += $this->validateAndDenormalize(Type::array($unsealedShapeType->getExtraValueType(), $extraKeyType), $currentClass, $attribute, $extraData, $format, $context);
+                            $value = array_replace(array_intersect_key($data, $value), $value);
+                        }
 
                         if ($isUnionType && $errors = \array_slice($context['not_normalizable_value_exceptions'] ?? [], $errorCount)) {
                             // the errors that a type of a union collects make it fail, so that the next types are tried

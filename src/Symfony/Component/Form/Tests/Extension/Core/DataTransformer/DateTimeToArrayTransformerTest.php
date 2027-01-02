@@ -379,6 +379,37 @@ class DateTimeToArrayTransformerTest extends BaseDateTimeTransformerTestCase
         }
     }
 
+    #[DataProvider('provideTooLongDateFields')]
+    public function testReverseTransformWithTooLongDateField(string $field, string $value)
+    {
+        $transformer = new DateTimeToArrayTransformer('UTC', 'UTC');
+        $input = [
+            'year' => '1990',
+            'month' => '5',
+            'day' => '12',
+            'hour' => '0',
+            'minute' => '0',
+            'second' => '0',
+        ];
+        $input[$field] = $value;
+
+        $this->expectException(TransformationFailedException::class);
+        $this->expectExceptionMessage(\sprintf('This %s is invalid.', $field));
+
+        $transformer->reverseTransform($input);
+    }
+
+    public static function provideTooLongDateFields(): iterable
+    {
+        yield ['year', '19900'];
+        yield ['year', '01990'];
+        yield ['year', '99999999999999999999'];
+        yield ['month', '005'];
+        yield ['month', '99999999999999999999'];
+        yield ['day', '012'];
+        yield ['day', '99999999999999999999'];
+    }
+
     public function testReverseTransformWithMissingDateFields()
     {
         $transformer = new DateTimeToArrayTransformer('UTC', 'UTC', ['hour', 'minute', 'second'], false, new \DateTimeImmutable('2004-06-15 10:20:30 UTC'));

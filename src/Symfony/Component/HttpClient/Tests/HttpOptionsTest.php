@@ -13,6 +13,7 @@ namespace Symfony\Component\HttpClient\Tests;
 
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\Clock\Deadline;
 use Symfony\Component\HttpClient\HttpOptions;
 
 /**
@@ -79,5 +80,12 @@ class HttpOptionsTest extends TestCase
     public function testSetMaxConnectDuration()
     {
         $this->assertSame(5.0, (new HttpOptions())->setMaxConnectDuration(5.0)->toArray()['max_connect_duration']);
+    }
+
+    public function testSetDeadline()
+    {
+        $deadline = Deadline::after(15);
+
+        $this->assertSame($deadline, (new HttpOptions())->setDeadline($deadline)->toArray()['deadline']);
     }
 }

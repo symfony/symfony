@@ -14,6 +14,8 @@ namespace Symfony\Component\HttpClient\Tests;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\Clock\Deadline;
+use Symfony\Component\Clock\MockClock;
 use Symfony\Component\HttpClient\CurlHttpClient;
 use Symfony\Component\HttpClient\Exception\ServerException;
 use Symfony\Component\HttpClient\Exception\TransportException;
@@ -44,6 +46,26 @@ require_once __DIR__.'/Fixtures/time_nanosleep.php';
 class RetryableHttpClientTest extends TestCase
 {
     use TestServerPortTrait;
+
+    public function testReportsDurationCappedByDeadlineAcrossRetries()
+    {
+        $deadline = Deadline::after(3, new MockClock());
+        $client = new RetryableHttpClient(new MockHttpClient([
+            new MockResponse('', ['http_code' => 503, 'response_headers' => ['Retry-After: 0']]),
+            new MockResponse('ok'),
+            new MockResponse('ok'),
+        ]));
+
+        $response = $client->request('GET', '/', ['deadline' => $deadline, 'max_duration' => 10]);
+        $this->assertSame(3.0, $response->getInfo('max_duration'));
+        $this->assertSame('ok', $response->getContent());
+        $this->assertSame(1, $response->getInfo('retry_count'));
+        $this->assertSame(3.0, $response->getInfo('max_duration'));
+
+        $client = $client->withOptions(['deadline' => $deadline]);
+        $response = $client->request('GET', '/', ['max_duration' => 0]);
+        $this->assertSame(3.0, $response->getInfo('max_duration'));
+    }
 
     public function testLongRetryAfterWithoutPauseHandler()
     {

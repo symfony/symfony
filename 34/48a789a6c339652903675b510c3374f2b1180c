@@ -1,0 +1,14 @@
+---------------------------------------------------------------------------
+
+by Kocal at 2027-01-02T10:52:05Z
+
+Thanks for the PR :)
+I may close https://github.com/symfony/ux/pull/4606 if it's no longer needed
+
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2027-01-02T11:25:20Z
+
+Thanks for the report @Kocal! With this PR, the released versions of UX Translator work again, so they don't need symfony/ux#4606 for this.
+
+Your PR still fixes another case, so I'd keep it. When the translation cache already exists, like with a second `cache:warmup`, the dump misses the fallback locales that aren't in `enabled_locales`. This already happens with the released versions of Symfony. I tried it with your PR, and the fallback locales are back.

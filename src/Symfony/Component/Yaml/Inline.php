@@ -364,7 +364,7 @@ class Inline
             $lastToken = null;
             while ($i < $len) {
                 if (']' === $sequence[$i]) {
-                    $state->nodeCount += \count($output);
+                    $state->countNodes($output);
 
                     return $output;
                 }
@@ -454,7 +454,7 @@ class Inline
                         ++$i;
                         continue 2;
                     case '}':
-                        $state->nodeCount += \count($output);
+                        $state->countNodes($output);
 
                         if (self::$objectForMap) {
                             return (object) $output;

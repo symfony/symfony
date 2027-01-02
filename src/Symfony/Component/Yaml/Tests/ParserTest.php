@@ -3091,13 +3091,14 @@ YAML;
     public function testParseRejectsCollectionAliasesThatExpandToTooManyNodes(string $yaml, int $flags = 0)
     {
         $this->expectException(ParseException::class);
-        $this->expectExceptionMessage('Maximum number of nodes expanded by collection aliases');
+        $this->expectExceptionMessage('Maximum size of the content repeated by aliases');
 
         $this->parser->parse($yaml, $flags);
     }
 
     public static function provideChainedCollectionAliases(): iterable
     {
+        $nestedTags = "a0: &a0 !t\n    !u\n    - x\n";
         $flowSequences = "a0: &a0 [x]\n";
         $blockSequences = "a0: &a0\n    - x\n";
         $flowMappings = "a0: &a0 {x: 1}\n";
@@ -3105,6 +3106,7 @@ YAML;
         $taggedSequences = "a0: &a0 !t [x]\n";
 
         for ($i = 1; $i <= 40; ++$i) {
+            $nestedTags .= "a$i: &a$i !t\n    !u\n    - *a".($i - 1)."\n    - *a".($i - 1)."\n";
             $flowSequences .= "a$i: &a$i [*a".($i - 1).', *a'.($i - 1)."]\n";
             $blockSequences .= "a$i: &a$i\n    - *a".($i - 1)."\n    - *a".($i - 1)."\n";
             $flowMappings .= "a$i: &a$i {x: *a".($i - 1).', y: *a'.($i - 1)."}\n";
@@ -3112,6 +3114,7 @@ YAML;
             $taggedSequences .= "a$i: &a$i !t [*a".($i - 1).', *a'.($i - 1)."]\n";
         }
 
+        yield 'nested tags' => [$nestedTags.'items: *a40', Yaml::PARSE_CUSTOM_TAGS];
         yield 'flow sequences' => [$flowSequences.'items: *a40'];
         yield 'block sequences' => [$blockSequences.'items: *a40'];
         yield 'flow mappings' => [$flowMappings.'items: *a40'];
@@ -3132,6 +3135,48 @@ YAML;
         $result = $this->parser->parse($yaml);
 
         $this->assertCount(500, $result['a'.(Parser::DEFAULT_MAX_ALIASES_FOR_COLLECTIONS - 1)]);
+    }
+
+    /**
+     * @dataProvider provideAliasesThatRepeatLongStrings
+     */
+    public function testParseRejectsAliasesThatRepeatLongStrings(string $yaml, int $flags = 0)
+    {
+        $this->expectException(ParseException::class);
+        $this->expectExceptionMessage('Maximum size of the content repeated by aliases');
+
+        $this->parser->parse($yaml, $flags);
+    }
+
+    public static function provideAliasesThatRepeatLongStrings(): iterable
+    {
+        $string = str_repeat('a', 2000);
+        $aliases = '['.implode(', ', array_fill(0, 500, '*a')).']';
+
+        yield 'aliases in a flow sequence' => ["a: &a $string\nb: $aliases"];
+        yield 'aliases in a block sequence' => ["a: &a $string\nb:\n".str_repeat("    - *a\n", 500)];
+        yield 'tagged string' => ["a: &a !t $string\nb: $aliases", Yaml::PARSE_CUSTOM_TAGS];
+
+        $aliases = '';
+
+        for ($i = 1; $i <= 10; ++$i) {
+            $aliases .= "a$i: &a$i [*a".($i - 1).', *a'.($i - 1)."]\n";
+        }
+
+        yield 'string in a flow sequence' => ["a0: &a0 [$string]\n$aliases"];
+        yield 'string in a block sequence' => ["a0: &a0\n    - |\n        $string\n$aliases"];
+        yield 'tagged string in a flow sequence' => ["a0: &a0 [!t $string]\n$aliases", Yaml::PARSE_CUSTOM_TAGS];
+        yield 'key of a flow mapping' => ["a0: &a0 {{$string}: 1}\n$aliases"];
+        yield 'key of a block mapping' => ["a0: &a0\n    $string: 1\n$aliases"];
+    }
+
+    public function testParseAcceptsStringAliasedManyTimes()
+    {
+        $string = str_repeat('a', 1000);
+        $yaml = "a: &a $string\nb:\n".str_repeat("    - *a\n", 1000);
+
+        $this->assertSame(array_fill(0, 1000, $string), $this->parser->parse($yaml)['b']);
+        $this->assertSame(array_fill(0, 1000, $string), (new Parser(Parser::DEFAULT_MAX_NESTING_LEVEL, 0))->parse($yaml)['b']);
     }
 
     public function testParseHandlesLargeYamlHeaders()

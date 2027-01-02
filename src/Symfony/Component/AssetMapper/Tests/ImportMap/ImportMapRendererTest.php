@@ -159,6 +159,25 @@ class ImportMapRendererTest extends TestCase
         $this->assertStringContainsString('document.currentScript?.nonce', $html1);
     }
 
+    public function testModulePreloadsHaveTheNonceOfTheScripts()
+    {
+        $importMapGenerator = $this->createStub(ImportMapGenerator::class);
+        $importMapGenerator
+            ->method('getImportMapData')
+            ->willReturn([
+                'app' => [
+                    'path' => '/assets/app-d1g35t.js',
+                    'type' => 'js',
+                    'preload' => true,
+                ],
+            ]);
+
+        $renderer = new ImportMapRenderer($importMapGenerator, null, 'UTF-8', false, ['nonce' => 'default', 'data-turbo-track' => 'reload']);
+
+        $this->assertStringContainsString('<link rel="modulepreload" href="/assets/app-d1g35t.js" nonce="default">', $renderer->render('app'));
+        $this->assertStringContainsString('<link rel="modulepreload" href="/assets/app-d1g35t.js" nonce="&quot;per-request&quot;">', $renderer->render('app', ['nonce' => '"per-request"']));
+    }
+
     public function testWithEntrypoint()
     {
         $renderer = new ImportMapRenderer($this->createBasicImportMapGenerator());

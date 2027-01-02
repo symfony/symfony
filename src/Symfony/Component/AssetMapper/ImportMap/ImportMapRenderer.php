@@ -151,10 +151,14 @@ class ImportMapRenderer
                 HTML;
         }
 
+        // Modules keep the nonce they were fetched with, and the "data:" URLs they import are allowed by that nonce
+        $nonce = $attributes['nonce'] ?? $this->scriptAttributes['nonce'] ?? null;
+        $nonce = null === $nonce ? '' : ' nonce="'.$this->escapeAttributeValue($nonce).'"';
+
         foreach ($modulePreloads as $url) {
             $url = $this->escapeAttributeValue($url);
 
-            $output .= "\n<link rel=\"modulepreload\" href=\"$url\">";
+            $output .= "\n<link rel=\"modulepreload\" href=\"$url\"$nonce>";
         }
 
         if (\count($entryPoint) > 0) {

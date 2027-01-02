@@ -63,13 +63,14 @@
         {{- block('form_widget_simple') -}}
     {% else %}
         {% set attr = attr|merge({class: (attr.class|default('') ~ ' row')|trim}) %}
+        {%- set field_attr = attr|filter((value, name) => 'aria-invalid' == name) %}
         <div class="row">
             <div class="large-7 columns">{{ form_errors(form.date) }}</div>
             <div class="large-5 columns">{{ form_errors(form.time) }}</div>
         </div>
         <div {{ block('widget_container_attributes') }}>
-            <div class="large-7 columns">{{ form_widget(form.date, {datetime: true}) }}</div>
-            <div class="large-5 columns">{{ form_widget(form.time, {datetime: true}) }}</div>
+            <div class="large-7 columns">{{ form_widget(form.date, {datetime: true, attr: field_attr}) }}</div>
+            <div class="large-5 columns">{{ form_widget(form.time, {datetime: true, attr: field_attr}) }}</div>
         </div>
     {% endif %}
 {%- endblock datetime_widget %}
@@ -79,13 +80,14 @@
         {{- block('form_widget_simple') -}}
     {% else %}
         {% set attr = attr|merge({class: (attr.class|default('') ~ ' row')|trim}) %}
+        {%- set field_attr = attr|filter((value, name) => 'aria-invalid' == name) %}
         {% if datetime is not defined or not datetime %}
             <div {{ block('widget_container_attributes') }}>
         {% endif %}
         {{- date_pattern|replace({
-            '{{ year }}': '<div class="large-4 columns">' ~ form_widget(form.year) ~ '</div>',
-            '{{ month }}': '<div class="large-4 columns">' ~ form_widget(form.month) ~ '</div>',
-            '{{ day }}': '<div class="large-4 columns">' ~ form_widget(form.day) ~ '</div>',
+            '{{ year }}': '<div class="large-4 columns">' ~ form_widget(form.year, {attr: field_attr}) ~ '</div>',
+            '{{ month }}': '<div class="large-4 columns">' ~ form_widget(form.month, {attr: field_attr}) ~ '</div>',
+            '{{ day }}': '<div class="large-4 columns">' ~ form_widget(form.day, {attr: field_attr}) ~ '</div>',
         })|raw -}}
         {% if datetime is not defined or not datetime %}
             </div>
@@ -98,18 +100,19 @@
         {{- block('form_widget_simple') -}}
     {% else %}
         {% set attr = attr|merge({class: (attr.class|default('') ~ ' row')|trim}) %}
+        {%- set field_attr = attr|filter((value, name) => 'aria-invalid' == name) %}
         {% if datetime is not defined or false == datetime %}
             <div {{ block('widget_container_attributes') -}}>
         {% endif %}
         {% if with_seconds %}
-            <div class="large-4 columns">{{ form_widget(form.hour) }}</div>
+            <div class="large-4 columns">{{ form_widget(form.hour, {attr: field_attr}) }}</div>
             <div class="large-4 columns">
                 <div class="row collapse">
                     <div class="small-3 large-2 columns">
                         <span class="prefix">:</span>
                     </div>
                     <div class="small-9 large-10 columns">
-                        {{ form_widget(form.minute) }}
+                        {{ form_widget(form.minute, {attr: field_attr}) }}
                     </div>
                 </div>
             </div>
@@ -119,19 +122,19 @@
                         <span class="prefix">:</span>
                     </div>
                     <div class="small-9 large-10 columns">
-                        {{ form_widget(form.second) }}
+                        {{ form_widget(form.second, {attr: field_attr}) }}
                     </div>
                 </div>
             </div>
         {% else %}
-            <div class="large-6 columns">{{ form_widget(form.hour) }}</div>
+            <div class="large-6 columns">{{ form_widget(form.hour, {attr: field_attr}) }}</div>
             <div class="large-6 columns">
                 <div class="row collapse">
                     <div class="small-3 large-2 columns">
                         <span class="prefix">:</span>
                     </div>
                     <div class="small-9 large-10 columns">
-                        {{ form_widget(form.minute) }}
+                        {{ form_widget(form.minute, {attr: field_attr}) }}
                     </div>
                 </div>
             </div>

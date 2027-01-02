@@ -26,6 +26,15 @@ use Symfony\Component\Form\ResolvedFormTypeFactory;
  */
 class ButtonTest extends TestCase
 {
+    public function testIsSubmittedAndValid()
+    {
+        $button = $this->getButtonBuilder('button')->getForm();
+        $this->assertFalse($button->isSubmittedAndValid());
+
+        $button->submit('');
+        $this->assertTrue($button->isSubmittedAndValid());
+    }
+
     public function testSetParentOnSubmittedButton()
     {
         $this->expectException(AlreadySubmittedException::class);

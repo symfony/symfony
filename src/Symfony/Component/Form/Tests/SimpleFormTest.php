@@ -332,6 +332,18 @@ class SimpleFormTest extends TestCase
         $this->assertFalse($this->form->isEmpty());
     }
 
+    public function testIsSubmittedAndValid()
+    {
+        $form = $this->getBuilder()->getForm();
+        $this->assertFalse($form->isSubmittedAndValid());
+
+        $form->submit('foobar');
+        $this->assertTrue($form->isSubmittedAndValid());
+
+        $form->addError(new FormError('Error!'));
+        $this->assertFalse($form->isSubmittedAndValid());
+    }
+
     public function testValidIfSubmitted()
     {
         $form = $this->getBuilder()->getForm();

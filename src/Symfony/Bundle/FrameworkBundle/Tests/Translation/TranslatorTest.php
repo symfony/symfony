@@ -375,6 +375,24 @@ class TranslatorTest extends TestCase
         $this->assertSame('foo (es)', $translator->trans('foo', [], null, 'es'));
     }
 
+    public function testGetCataloguesAfterWarmup()
+    {
+        $loader = $this->createStub(LoaderInterface::class);
+        $loader->method('load')->willReturnCallback(static fn ($resource, $locale) => new MessageCatalogue($locale, ['messages' => ['foo' => 'foo ('.$locale.')']]));
+
+        $translator = $this->getTranslator($loader, ['cache_dir' => $this->tmpDir], 'loader', Translator::class, 'fr', ['fr', 'es']);
+        $translator->setFallbackLocales(['en']);
+        $translator->warmUp($this->tmpDir);
+        $translator->warmUp($this->tmpDir);
+
+        $messages = [];
+        foreach ($translator->getCatalogues() as $catalogue) {
+            $messages[$catalogue->getLocale()] = $catalogue->get('foo');
+        }
+
+        $this->assertSame(['fr' => 'foo (fr)', 'en' => 'foo (en)', 'es' => 'foo (es)'], $messages);
+    }
+
     public function testEnabledLocales()
     {
         $loader = new YamlFileLoader();

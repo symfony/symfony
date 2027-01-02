@@ -36,11 +36,15 @@ class CardSchemeValidator extends ConstraintValidator
         CardScheme::CHINA_UNIONPAY => [
             '/^62[0-9]{14,17}$/D',
         ],
-        // Diners Club card numbers begin with 300 through 305, 36 or 38. All have 14 digits.
+        // Diners Club card numbers begin with 300 through 305, 3095, 36, 38 or 39.
+        // Numbers beginning with 36 have between 14 and 19 digits, the others have between 16 and 19 digits.
+        // Numbers beginning with 300 through 305 or 38 can also have 14 digits.
         // There are Diners Club cards that begin with 5 and have 16 digits.
         // These are a joint venture between Diners Club and MasterCard, and should be processed like a MasterCard.
         CardScheme::DINERS => [
             '/^3(?:0[0-5]|[68][0-9])[0-9]{11}$/D',
+            '/^36[0-9]{12,17}$/D',
+            '/^3(?:0[0-5][0-9]|095|[89][0-9]{2})[0-9]{12,15}$/D',
         ],
         // Discover card numbers begin with 6011, 622126 through 622925, 644 through 649 or 65.
         // All have 16 digits.

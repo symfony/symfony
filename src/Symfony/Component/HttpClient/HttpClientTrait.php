@@ -203,7 +203,7 @@ trait HttpClientTrait
             }
 
             if ($defaultCredentials) {
-                self::checkDefaultCredentials($defaultCredentials, $url, $defaultOptions['base_uri'] ?? null);
+                self::checkDefaultCredentials($defaultCredentials, $url, [$defaultOptions['base_uri'] ?? null]);
             }
         }
 
@@ -1076,18 +1076,21 @@ trait HttpClientTrait
     }
 
     /**
-     * @param array<string, mixed> $credentials The credentials that a request gets from the default options, indexed by name
+     * @param array<string, mixed>  $credentials     The credentials that a request gets from the default options, indexed by name
+     * @param non-empty-list<mixed> $defaultBaseUris The default "base_uri" option, followed by the other base URIs that the credentials belong to
      */
-    private static function checkDefaultCredentials(array $credentials, array $url, mixed $defaultBaseUri): void
+    private static function checkDefaultCredentials(array $credentials, array $url, array $defaultBaseUris): void
     {
         $getOrigin = static fn (array $url): ?string => isset($url['scheme'], $url['authority']) ? $url['scheme'].preg_replace('{^//.*@}', '//', $url['authority']) : null;
 
         $origin = $getOrigin($url);
-        $baseOrigin = \is_string($defaultBaseUri) ? $getOrigin(self::parseUrl($defaultBaseUri)) : null;
+        $baseOrigins = array_map(static fn (mixed $baseUri): ?string => \is_string($baseUri) ? $getOrigin(self::parseUrl($baseUri)) : null, $defaultBaseUris);
 
-        if ($origin === $baseOrigin) {
+        if (\in_array($origin, $baseOrigins, true)) {
             return;
         }
+
+        $baseOrigin = $baseOrigins[0];
 
         $names = array_map(static fn (string $name): string => match ($name) {
             'authorization' => '"Authorization" header',

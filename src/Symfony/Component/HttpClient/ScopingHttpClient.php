@@ -154,7 +154,13 @@ class ScopingHttpClient implements HttpClientInterface, ResetInterface
         }
 
         if ($defaultCredentials) {
-            self::checkDefaultCredentials($defaultCredentials, self::parseUrl($url), $this->configuredOptions['base_uri'] ?? (null !== $this->defaultRegexp ? $this->defaultOptionsByRegexp[$this->defaultRegexp]['base_uri'] ?? null : null));
+            $defaultBaseUris = $this->baseUris ?: [null !== $this->defaultRegexp ? $this->defaultOptionsByRegexp[$this->defaultRegexp]['base_uri'] ?? null : null];
+
+            if (isset($this->configuredOptions['base_uri'])) {
+                $defaultBaseUris = [$this->configuredOptions['base_uri']];
+            }
+
+            self::checkDefaultCredentials($defaultCredentials, self::parseUrl($url), $defaultBaseUris);
         }
 
         // Transports must not follow the redirects of NoPrivateNetworkHttpClient, since each redirect target can have its own scope

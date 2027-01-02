@@ -65,24 +65,48 @@ final class ParserState
             throw new ParseException('Aliases are disabled.', $line, $snippet, $filename);
         }
 
-        if ($refValue instanceof TaggedValue) {
+        while ($refValue instanceof TaggedValue) {
             $refValue = $refValue->getValue();
         }
 
-        if (!\is_array($refValue) && !$refValue instanceof \stdClass) {
+        if (\is_string($refValue)) {
+            $nodeCount = \strlen($refValue);
+        } elseif (\is_array($refValue) || $refValue instanceof \stdClass) {
+            if (++$this->collectionAliasCount > $this->maxAliasesForCollections) {
+                throw new ParseException(sprintf('Maximum number of collection aliases (%d) exceeded. This limit can be increased via the Parser constructor.', $this->maxAliasesForCollections), $line, $snippet, $filename);
+            }
+
+            $nodeCount = $this->anchorNodeCounts[$name] ?? 0;
+            $this->nodeCount += $nodeCount;
+        } else {
             return;
         }
 
-        if (++$this->collectionAliasCount > $this->maxAliasesForCollections) {
-            throw new ParseException(sprintf('Maximum number of collection aliases (%d) exceeded. This limit can be increased via the Parser constructor.', $this->maxAliasesForCollections), $line, $snippet, $filename);
-        }
-
-        // an alias shares the nodes of its anchor, but the code that walks the parsed value visits them once per alias
-        $nodeCount = $this->anchorNodeCounts[$name] ?? 0;
-        $this->nodeCount += $nodeCount;
-
+        // an alias shares the content of its anchor, but the code that walks or dumps the parsed value reads this content once per alias
         if (($this->aliasedNodeCount += $nodeCount) > $this->maxAliasedNodeCount) {
-            throw new ParseException(sprintf('Maximum number of nodes expanded by collection aliases (%d) exceeded. This limit can be increased via the Parser constructor.', $this->maxAliasedNodeCount), $line, $snippet, $filename);
+            throw new ParseException(sprintf('Maximum size of the content repeated by aliases (%d) exceeded. This limit can be increased via the Parser constructor.', $this->maxAliasedNodeCount), $line, $snippet, $filename);
+        }
+    }
+
+    /**
+     * Counts the items of a collection, and the length of its keys and strings.
+     */
+    public function countNodes(array $nodes): void
+    {
+        $this->nodeCount += \count($nodes);
+
+        foreach ($nodes as $key => $node) {
+            if (\is_string($key)) {
+                $this->nodeCount += \strlen($key);
+            }
+
+            while ($node instanceof TaggedValue) {
+                $node = $node->getValue();
+            }
+
+            if (\is_string($node)) {
+                $this->nodeCount += \strlen($node);
+            }
         }
     }
 }

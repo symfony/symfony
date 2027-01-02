@@ -116,7 +116,7 @@ class Parser
         $state = $this->getState();
         $state->reset();
         $state->aliasesEnabled = 0 === (Yaml::PARSE_EXCEPTION_ON_ALIAS & $flags);
-        $state->maxAliasedNodeCount = $state->maxAliasesForCollections * \strlen($value);
+        $state->maxAliasedNodeCount = max(self::DEFAULT_MAX_ALIASES_FOR_COLLECTIONS, $state->maxAliasesForCollections) * \strlen($value);
 
         $mbEncoding = null;
 
@@ -571,7 +571,7 @@ class Parser
             }
         } while ($this->moveToNextLine());
 
-        $this->getState()->nodeCount += \count($data);
+        $this->getState()->countNodes($data);
 
         if (null !== $tag) {
             $data = new TaggedValue($tag, $data);

@@ -119,8 +119,8 @@ final class DatePoint extends \DateTimeImmutable
             return parent::createFromTimestamp($timestamp);
         }
 
-        if (\is_int($timestamp) || !$ms = (int) $timestamp - $timestamp) {
-            return static::createFromFormat('U', (string) $timestamp);
+        if (\is_int($timestamp) || !$ms = round((int) $timestamp - $timestamp, 6)) {
+            return static::createFromFormat('U', (string) (int) $timestamp);
         }
 
         if (!is_finite($timestamp) || \PHP_INT_MAX + 1.0 <= $timestamp || \PHP_INT_MIN > $timestamp) {

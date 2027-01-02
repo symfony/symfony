@@ -1827,6 +1827,88 @@ class ObjectNormalizerTest extends TestCase
         $this->assertSame(['name' => 'foo'], $normalizer->normalize($object));
     }
 
+    public function testIgnoreAttributeOnPropertyNamedLikeItsAccessor()
+    {
+        $normalizer = new ObjectNormalizer(new ClassMetadataFactory(new AttributeLoader()));
+
+        $object = new class {
+            public string $name = 'foo';
+
+            #[Ignore]
+            private bool $isVerified = true;
+
+            #[Ignore]
+            private bool $hasPaid = true;
+
+            public function isVerified(): bool
+            {
+                return $this->isVerified;
+            }
+
+            public function hasPaid(): bool
+            {
+                return $this->hasPaid;
+            }
+        };
+
+        $this->assertSame(['name' => 'foo'], $normalizer->normalize($object));
+    }
+
+    public function testIgnoreAttributeOnAccessorNamedLikeItsProperty()
+    {
+        $normalizer = new ObjectNormalizer(new ClassMetadataFactory(new AttributeLoader()));
+
+        $object = new class {
+            public string $name = 'foo';
+            private bool $isVerified = false;
+
+            #[Ignore]
+            public function isVerified(): bool
+            {
+                return $this->isVerified;
+            }
+
+            public function setIsVerified(bool $isVerified): void
+            {
+                $this->isVerified = $isVerified;
+            }
+        };
+
+        $this->assertSame(['name' => 'foo'], $normalizer->normalize($object));
+        $this->assertFalse($normalizer->denormalize(['isVerified' => true], $object::class)->isVerified());
+    }
+
+    public function testIgnoreAttributeOnParentPropertyNamedLikeTheAccessor()
+    {
+        $normalizer = new ObjectNormalizer(new ClassMetadataFactory(new AttributeLoader()));
+
+        $object = new class extends ObjectWithIgnoredIsPrefixedProperty {
+            public function isVerified(): bool
+            {
+                return $this->isVerified;
+            }
+        };
+
+        $this->assertSame(['name' => 'foo'], $normalizer->normalize($object));
+    }
+
+    public function testIgnoreAttributeOnAccessorNamedLikeItsPublicProperty()
+    {
+        $normalizer = new ObjectNormalizer(new ClassMetadataFactory(new AttributeLoader()));
+
+        $object = new class {
+            public bool $isVerified = true;
+
+            #[Ignore]
+            public function isVerified(): bool
+            {
+                return $this->isVerified;
+            }
+        };
+
+        $this->assertSame(['isVerified' => true], $normalizer->normalize($object));
+    }
+
     /**
      * Priority of accessor methods is defined by the PropertyReadInfoExtractorInterface passed to the PropertyAccessor
      * component. By default ReflectionExtractor::$defaultAccessorPrefixes are used.
@@ -3154,6 +3236,14 @@ class ObjectWithIgnoredGetterSameNameAsProperty
     {
         return $this->name;
     }
+}
+
+abstract class ObjectWithIgnoredIsPrefixedProperty
+{
+    public string $name = 'foo';
+
+    #[Ignore]
+    protected bool $isVerified = true;
 }
 
 class NameConverterTestDummy

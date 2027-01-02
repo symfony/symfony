@@ -11,6 +11,7 @@
 
 namespace Symfony\Component\DomCrawler;
 
+use Symfony\Component\DomCrawler\Field\FileFormField;
 use Symfony\Component\DomCrawler\Field\FormField;
 
 /**
@@ -76,6 +77,9 @@ class FormFieldRegistry
         $segments = $this->getSegments($name);
         $target = &$this->fields;
         foreach ($segments as $path) {
+            if (\is_array($target) && !\array_key_exists($path, $target) && $file = $this->createNextFile($target, $path)) {
+                $target[$path] = $file;
+            }
             if (!\is_array($target) || !\array_key_exists($path, $target)) {
                 $unreachable = $path;
 
@@ -177,5 +181,22 @@ class FormFieldRegistry
         }
 
         return [$m[1], ...explode('][', substr($m[2], 1, -1))];
+    }
+
+    /**
+     * Creates the field of one more file when the last field is an input that accepts several ones.
+     */
+    private function createNextFile(array $fields, string $path): ?FileFormField
+    {
+        $last = array_key_last($fields);
+
+        if (!\is_int($last) || $path !== (string) ($last + 1) || !$fields[$last] instanceof FileFormField || !$fields[$last]->isMultiple()) {
+            return null;
+        }
+
+        $file = clone $fields[$last];
+        $file->setValue(null);
+
+        return $file;
     }
 }

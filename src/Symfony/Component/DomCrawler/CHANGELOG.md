@@ -1,6 +1,11 @@
 CHANGELOG
 =========
 
+8.3
+---
+
+ * Allow uploading several files with a single `<input type="file" multiple>`
+
 8.2
 ---
 

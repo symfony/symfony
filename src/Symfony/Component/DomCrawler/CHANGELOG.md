@@ -1,6 +1,11 @@
 CHANGELOG
 =========
 
+8.3
+---
+
+ * Add `HtmlCrawler`, `HtmlForm`, `HtmlLink`, `HtmlImage` and the `Html*FormField` classes, backed by the native HTML parser and selector engine of PHP
+
 8.2
 ---
 

@@ -69,6 +69,11 @@ class FormFlow extends Form implements FormFlowInterface
             $this->reset();
         }
 
+        if ($this->clickedFlowButton->isNextAction() && $this->areNextStepsSkipped()) {
+            // moving to the next step finishes the flow, which must be known before the next step form is requested
+            $this->clickedFlowButton->handle();
+        }
+
         return $this;
     }
 
@@ -244,6 +249,27 @@ class FormFlow extends Form implements FormFlowInterface
         $this->cursor = $cursor;
         $this->config->getStepAccessor()->setStep($data, $newStep);
         $this->config->getDataStorage()->save($data);
+
+        return true;
+    }
+
+    private function areNextStepsSkipped(): bool
+    {
+        $cursor = $this->cursor;
+
+        if ($cursor->isLastStep()) {
+            return false;
+        }
+
+        $data = $this->getData();
+
+        while (null !== $step = $cursor->getNextStep()) {
+            if (!$this->config->getStep($step)->isSkipped($data)) {
+                return false;
+            }
+
+            $cursor = $cursor->withCurrentStep($step);
+        }
 
         return true;
     }

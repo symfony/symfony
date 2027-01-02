@@ -34,6 +34,7 @@ use Symfony\Component\Form\Tests\Fixtures\Flow\Data\Order;
 use Symfony\Component\Form\Tests\Fixtures\Flow\Data\UserSignUp;
 use Symfony\Component\Form\Tests\Fixtures\Flow\Extension\UserSignUpTypeExtension;
 use Symfony\Component\Form\Tests\Fixtures\Flow\LastStepSkippedType;
+use Symfony\Component\Form\Tests\Fixtures\Flow\LastStepsSkippedType;
 use Symfony\Component\Form\Tests\Fixtures\Flow\OrderType;
 use Symfony\Component\Form\Tests\Fixtures\Flow\UserSignUpType;
 use Symfony\Component\Validator\Mapping\Factory\LazyLoadingMetadataFactory;
@@ -1301,7 +1302,7 @@ class FormFlowTest extends TestCase
         self::assertSame('step1', $flow->getCursor()->getCurrentStep());
         self::assertTrue($flow->isSubmitted());
         self::assertTrue($flow->isValid());
-        self::assertFalse($flow->isFinished());
+        self::assertTrue($flow->isFinished());
         self::assertNotNull($button = $flow->getClickedButton());
         self::assertTrue($button->isNextAction());
         self::assertTrue($button->isClicked());
@@ -1311,5 +1312,98 @@ class FormFlowTest extends TestCase
         self::assertTrue($flow->isFinished());
         self::assertNotSame($flow, $flow->getStepForm());
         self::assertSame(['currentStep' => 'step1', 'step1' => 'foo'], $flow->getData());
+    }
+
+    public function testNextActionFinishesTheFlowWhenTheStepsLeftAreSkipped()
+    {
+        $dataStorage = new InMemoryDataStorage('user_sign_up');
+        $createFlow = fn () => $this->factory->create(LastStepsSkippedType::class, new UserSignUp(), ['data_storage' => $dataStorage]);
+
+        $flow = $createFlow();
+        $flow->submit(['firstName' => 'John', 'navigator' => ['next' => '']]);
+
+        self::assertFalse($flow->isFinished());
+        self::assertSame('worker', $flow->getStepForm()->getCursor()->getCurrentStep());
+
+        $flow = $createFlow();
+        $flow->submit(['navigator' => ['next' => '']]);
+
+        self::assertTrue($flow->isSubmitted());
+        self::assertTrue($flow->isValid());
+        self::assertTrue($flow->isFinished());
+        self::assertSame('John', $flow->getData()->firstName);
+        self::assertFalse($flow->getData()->worker);
+        self::assertNull($dataStorage->load());
+    }
+
+    public function testNextActionDoesNotFinishTheFlowWhenAStepIsLeft()
+    {
+        $data = new UserSignUp();
+        $data->firstName = 'John';
+        $data->currentStep = 'worker';
+
+        $flow = $this->factory->create(LastStepsSkippedType::class, $data);
+        $flow->submit(['worker' => '1', 'navigator' => ['next' => '']]);
+
+        self::assertFalse($flow->isFinished());
+        self::assertSame('company', $flow->getStepForm()->getCursor()->getCurrentStep());
+    }
+
+    public function testNextActionDoesNotFinishAnInvalidFlowWhenTheStepsLeftAreSkipped()
+    {
+        $data = new UserSignUp();
+        $data->firstName = 'John';
+        $data->currentStep = 'worker';
+
+        $dataStorage = new InMemoryDataStorage('user_sign_up');
+        $dataStorage->save($data);
+
+        $flow = $this->factory->create(LastStepsSkippedType::class, new UserSignUp(), ['data_storage' => $dataStorage]);
+        $flow->submit(['worker' => ['invalid'], 'navigator' => ['next' => '']]);
+
+        self::assertFalse($flow->isValid());
+        self::assertFalse($flow->isFinished());
+        self::assertSame($flow, $flow->getStepForm());
+        self::assertSame('worker', $dataStorage->load()->currentStep);
+    }
+
+    public function testNextHandlerCanRefuseToFinishTheFlowWhenTheStepsLeftAreSkipped()
+    {
+        $data = new UserSignUp();
+        $data->firstName = 'John';
+        $data->currentStep = 'worker';
+
+        $calls = 0;
+        $flow = $this->factory->create(LastStepsSkippedType::class, $data);
+        $flow->get('navigator')->add('next', NextFlowType::class, [
+            'handler' => static function (mixed $data, ButtonFlowInterface $button, FormFlowInterface $flow) use (&$calls) {
+                ++$calls;
+                $flow->addError(new FormError('Action error'));
+            },
+        ]);
+        $flow->submit(['navigator' => ['next' => '']]);
+
+        self::assertFalse($flow->isFinished());
+        self::assertFalse($flow->isValid());
+        self::assertSame($flow, $flow->getStepForm());
+        self::assertSame('worker', $flow->getCursor()->getCurrentStep());
+        self::assertSame(1, $calls);
+    }
+
+    public function testFinishedFlowIsNotStoredAgainWhenTheNextActionIsHandledManually()
+    {
+        $dataStorage = new InMemoryDataStorage('user_sign_up');
+        $data = new UserSignUp();
+        $data->firstName = 'John';
+        $data->currentStep = 'worker';
+        $dataStorage->save($data);
+
+        $flow = $this->factory->create(LastStepsSkippedType::class, new UserSignUp(), ['data_storage' => $dataStorage]);
+        $flow->submit(['navigator' => ['next' => '']]);
+        $flow->getClickedButton()->handle();
+
+        self::assertTrue($flow->isFinished());
+        self::assertSame('John', $flow->getData()->firstName);
+        self::assertNull($dataStorage->load());
     }
 }

@@ -20,7 +20,7 @@ use Symfony\Component\Form\FormInterface;
 interface ButtonFlowInterface extends FormInterface, ClickableInterface
 {
     /**
-     * Executes the callable handler.
+     * Executes the callable handler, unless it was already called.
      */
     public function handle(): void;
 

@@ -19,6 +19,7 @@ use Symfony\Component\Notifier\Message\SentMessage;
 use Symfony\Component\Notifier\Message\SmsMessage;
 use Symfony\Component\Notifier\Transport\AbstractTransport;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
+use Symfony\Contracts\HttpClient\Exception\DecodingExceptionInterface;
 use Symfony\Contracts\HttpClient\Exception\TransportExceptionInterface;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 
@@ -76,8 +77,13 @@ final class RingCentralTransport extends AbstractTransport
         }
 
         if (200 !== $statusCode) {
-            $error = $response->toArray(false);
-            throw new TransportException(\sprintf('Unable to send the SMS - "%s".', $error['message'] ?? $error['error_description'] ?? $error['description'] ?? 'unknown failure'), $response);
+            try {
+                $error = $response->toArray(false);
+            } catch (DecodingExceptionInterface) {
+                $error = [];
+            }
+
+            throw new TransportException(\sprintf('Unable to send the SMS - "%s".', $error['message'] ?? $error['error_description'] ?? $error['description'] ?? $response->getContent(false)), $response);
         }
 
         $success = $response->toArray(false);

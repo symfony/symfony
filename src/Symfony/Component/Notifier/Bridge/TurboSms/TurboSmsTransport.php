@@ -19,6 +19,8 @@ use Symfony\Component\Notifier\Message\SentMessage;
 use Symfony\Component\Notifier\Message\SmsMessage;
 use Symfony\Component\Notifier\Transport\AbstractTransport;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
+use Symfony\Contracts\HttpClient\Exception\DecodingExceptionInterface;
+use Symfony\Contracts\HttpClient\Exception\TransportExceptionInterface;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 
 /**
@@ -84,7 +86,13 @@ final class TurboSmsTransport extends AbstractTransport
             ],
         ]);
 
-        if (200 === $response->getStatusCode()) {
+        try {
+            $statusCode = $response->getStatusCode();
+        } catch (TransportExceptionInterface $e) {
+            throw new TransportException('Could not reach the remote TurboSMS server.', $response, 0, $e);
+        }
+
+        if (200 === $statusCode) {
             $success = $response->toArray(false);
 
             if (null === $messageId = $success['response_result'][0]['message_id']) {
@@ -99,9 +107,13 @@ final class TurboSmsTransport extends AbstractTransport
             return $sentMessage;
         }
 
-        $error = $response->toArray(false);
+        try {
+            $error = $response->toArray(false);
+        } catch (DecodingExceptionInterface) {
+            $error = [];
+        }
 
-        throw new TransportException(\sprintf('Unable to send SMS with TurboSMS: Error code %d with message "%s".', (int) $error['response_code'], $error['response_status']), $response);
+        throw new TransportException(\sprintf('Unable to send SMS with TurboSMS: Error code %d with message "%s".', (int) ($error['response_code'] ?? $statusCode), $error['response_status'] ?? $response->getContent(false)), $response);
     }
 
     private function assertValidFrom(string $from): void

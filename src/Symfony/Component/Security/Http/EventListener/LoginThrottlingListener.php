@@ -19,6 +19,7 @@ use Symfony\Component\RateLimiter\Event\RateLimitExceededEvent;
 use Symfony\Component\RateLimiter\RateLimit;
 use Symfony\Component\Security\Core\Exception\TooManyLoginAttemptsAuthenticationException;
 use Symfony\Component\Security\Http\Authenticator\Passport\Badge\UserBadge;
+use Symfony\Component\Security\Http\Authenticator\RememberMeAuthenticator;
 use Symfony\Component\Security\Http\Event\CheckPassportEvent;
 use Symfony\Component\Security\Http\Event\LoginFailureEvent;
 use Symfony\Component\Security\Http\Event\LoginSuccessEvent;
@@ -47,8 +48,9 @@ final class LoginThrottlingListener implements EventSubscriberInterface
 
     public function checkPassport(CheckPassportEvent $event, ?string $eventName = null, ?EventDispatcherInterface $dispatcher = null): void
     {
+        // a browser sends its remember-me cookie with every request, which isn't an attempt to log in
         $passport = $event->getPassport();
-        if (!$passport->hasBadge(UserBadge::class)) {
+        if (!$passport->hasBadge(UserBadge::class) || $event->getAuthenticator() instanceof RememberMeAuthenticator) {
             return;
         }
 
@@ -86,7 +88,7 @@ final class LoginThrottlingListener implements EventSubscriberInterface
 
     public function onSuccessfulLogin(LoginSuccessEvent $event): void
     {
-        if ($event->getRequest()->attributes->get(self::UNTOUCHED_LIMITER_ATTRIBUTE, false)) {
+        if ($event->getAuthenticator() instanceof RememberMeAuthenticator || $event->getRequest()->attributes->get(self::UNTOUCHED_LIMITER_ATTRIBUTE, false)) {
             return;
         }
 
@@ -95,6 +97,10 @@ final class LoginThrottlingListener implements EventSubscriberInterface
 
     public function onFailedLogin(LoginFailureEvent $event): void
     {
+        if ($event->getAuthenticator() instanceof RememberMeAuthenticator) {
+            return;
+        }
+
         if ($this->limiter instanceof PeekableRequestRateLimiterInterface && !$event->getRequest()->attributes->get(self::CONSUMED_ATTRIBUTE, false)) {
             $this->limiter->consume($event->getRequest());
         }

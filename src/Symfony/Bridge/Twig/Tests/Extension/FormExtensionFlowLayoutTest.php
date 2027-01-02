@@ -46,7 +46,7 @@ class FormExtensionFlowLayoutTest extends FormLayoutTestCase
 
         $this->assertMatchesXpath($html, '/div[@id="flow_navigator"]'.self::classIs($expected['navigator']));
         $this->assertMatchesXpath($html, '/div/button[@type="submit"]', 4);
-        $this->assertMatchesXpath($html, '//button', 4);
+        $this->assertMatchesXpath($html, '//button[not(@hidden)]', 4);
         $this->assertMatchesXpath($html, '/div/button[1][@name="flow[navigator][previous]"]');
         $this->assertMatchesXpath($html, '/div/button[2][@name="flow[navigator][next]"]');
         $this->assertMatchesXpath($html, '/div/button[@name="flow[navigator][reset]"]');

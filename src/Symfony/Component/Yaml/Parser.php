@@ -522,14 +522,14 @@ class Parser
                     $this->getState()->anchorNodeCounts[$isRef] = $this->getState()->nodeCount - $nodeCount;
                     array_pop($this->refsBeingParsed);
                 }
-            } elseif ('"' === $this->currentLine[0] || "'" === $this->currentLine[0]) {
+            } elseif (self::preg_match('/^(?:'.self::TAG_PATTERN.'[ \t]++)?+["\']/', $this->currentLine, $matches)) {
                 if (null !== $context) {
                     throw new ParseException('Unable to parse.', $this->getRealCurrentLineNb() + 1, $this->currentLine, $this->filename);
                 }
 
                 try {
-                    $cursor = 0;
-                    $value = Inline::parse($this->lexInlineQuotedString($cursor), $flags, $this->refs, $this->state);
+                    $cursor = \strlen($matches[0]) - 1;
+                    $value = Inline::parse(substr($matches[0], 0, -1).$this->lexInlineQuotedString($cursor), $flags, $this->refs, $this->state);
 
                     do {
                         if ('' !== preg_replace('/\s*(#.*)?$/A', '', $rest = substr($this->currentLine, $cursor))) {
@@ -622,7 +622,6 @@ class Parser
                     $this->currentLineNb = $firstLineNb;
                     $this->currentLine = $firstLine;
                     $previousLineWasNewline = false;
-                    $previousLineWasTerminatedWithBackslash = false;
                     $value = '';
 
                     $line = $firstLine;
@@ -640,26 +639,12 @@ class Parser
 
                             if ('' === $trimmedLine) {
                                 $value .= "\n";
-                            } elseif (!$previousLineWasNewline && !$previousLineWasTerminatedWithBackslash) {
+                            } elseif (!$previousLineWasNewline) {
                                 $value .= ' ';
                             }
 
-                            if ('' !== $trimmedLine && str_ends_with($line, '\\')) {
-                                $value .= ltrim(substr($line, 0, -1));
-                            } elseif ('' !== $trimmedLine) {
-                                $value .= $trimmedLine;
-                            }
-
-                            if ('' === $trimmedLine) {
-                                $previousLineWasNewline = true;
-                                $previousLineWasTerminatedWithBackslash = false;
-                            } elseif (str_ends_with($line, '\\')) {
-                                $previousLineWasNewline = false;
-                                $previousLineWasTerminatedWithBackslash = true;
-                            } else {
-                                $previousLineWasNewline = false;
-                                $previousLineWasTerminatedWithBackslash = false;
-                            }
+                            $value .= $trimmedLine;
+                            $previousLineWasNewline = '' === $trimmedLine;
                         }
 
                         if (!$this->moveToNextLine()) {

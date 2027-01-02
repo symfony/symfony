@@ -13,6 +13,7 @@ namespace Symfony\Component\Notifier\Bridge\Iqsms\Tests;
 
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\JsonMockResponse;
+use Symfony\Component\HttpClient\Response\MockResponse;
 use Symfony\Component\Notifier\Bridge\Iqsms\IqsmsTransport;
 use Symfony\Component\Notifier\Exception\TransportException;
 use Symfony\Component\Notifier\Message\ChatMessage;
@@ -59,5 +60,15 @@ final class IqsmsTransportTest extends TransportTestCase
     {
         yield [new ChatMessage('Hello!')];
         yield [new DummyMessage()];
+    }
+
+    public function testSendWithErrorResponseThatIsNotJson()
+    {
+        $transport = self::createTransport(new MockHttpClient(new MockResponse('<h1>Bad gateway</h1>', ['http_code' => 502])));
+
+        $this->expectException(TransportException::class);
+        $this->expectExceptionMessage('Unable to send the SMS: "<h1>Bad gateway</h1>".');
+
+        $transport->send(new SmsMessage('0611223344', 'Hello!'));
     }
 }

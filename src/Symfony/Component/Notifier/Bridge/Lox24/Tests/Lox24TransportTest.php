@@ -250,11 +250,53 @@ class Lox24TransportTest extends TransportTestCase
             'callback_data' => 'callback_data',
         ], [], 201, ['uuid' => '123456']);
 
-        $transport = new Lox24Transport('user', 'token', 'testFrom', ['type' => 'voice'], $client);
+        $transport = new Lox24Transport('user', 'token', 'testFrom', [], $client);
 
         $options = (new Lox24Options())->callbackData('callback_data');
         $message = new SmsMessage('+1411111111', 'test text');
         $message->options($options);
+
+        $transport->send($message);
+    }
+
+    public function testDsnOptionsAreUsedByDefault()
+    {
+        $client = $this->mockHttpClient([
+            'sender_id' => 'testFrom',
+            'phone' => '+1411111111',
+            'text' => 'test text',
+            'is_text_deleted' => true,
+            'delivery_at' => 0,
+            'service_code' => 'text2speech',
+            'voice_lang' => 'DE',
+            'callback_data' => 'callback_data',
+        ], [], 201, ['uuid' => '123456']);
+
+        $transport = new Lox24Transport('user', 'token', 'testFrom', [
+            'type' => 'voice',
+            'voice_lang' => 'de',
+            'delete_text' => '1',
+            'callback_data' => 'callback_data',
+        ], $client);
+
+        $transport->send(new SmsMessage('+1411111111', 'test text'));
+    }
+
+    public function testMessageOptionsTakePrecedenceOverDsnOptions()
+    {
+        $client = $this->mockHttpClient([
+            'sender_id' => 'testFrom',
+            'phone' => '+1411111111',
+            'text' => 'test text',
+            'is_text_deleted' => true,
+            'delivery_at' => 0,
+            'service_code' => 'direct',
+        ], [], 201, ['uuid' => '123456']);
+
+        $transport = new Lox24Transport('user', 'token', 'testFrom', ['type' => 'voice', 'delete_text' => '1'], $client);
+
+        $message = new SmsMessage('+1411111111', 'test text');
+        $message->options((new Lox24Options())->type(Type::Sms));
 
         $transport->send($message);
     }
@@ -323,6 +365,16 @@ class Lox24TransportTest extends TransportTestCase
         };
 
         return new MockHttpClient($factory);
+    }
+
+    public function testSendWithErrorResponseThatIsNotJson()
+    {
+        $transport = self::createTransport(new MockHttpClient(new MockResponse('<h1>Bad gateway</h1>', ['http_code' => 502])));
+
+        $this->expectException(TransportException::class);
+        $this->expectExceptionMessage('Unable to send the SMS: "<h1>Bad gateway</h1>".');
+
+        $transport->send(new SmsMessage('+33611223344', 'Hello World!'));
     }
 
     private function assertHeaders(array $expected, array $headers): void

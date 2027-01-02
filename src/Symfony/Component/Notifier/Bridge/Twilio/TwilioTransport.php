@@ -19,6 +19,7 @@ use Symfony\Component\Notifier\Message\SentMessage;
 use Symfony\Component\Notifier\Message\SmsMessage;
 use Symfony\Component\Notifier\Transport\AbstractTransport;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
+use Symfony\Contracts\HttpClient\Exception\DecodingExceptionInterface;
 use Symfony\Contracts\HttpClient\Exception\TransportExceptionInterface;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 
@@ -83,9 +84,13 @@ final class TwilioTransport extends AbstractTransport
         }
 
         if (201 !== $statusCode) {
-            $error = $response->toArray(false);
+            try {
+                $error = $response->toArray(false);
+            } catch (DecodingExceptionInterface) {
+                $error = [];
+            }
 
-            throw new TransportException('Unable to send the SMS: '.$error['message'].\sprintf(' (see %s).', $error['more_info']), $response);
+            throw new TransportException('Unable to send the SMS: '.($error['message'] ?? $response->getContent(false)).(isset($error['more_info']) ? \sprintf(' (see %s).', $error['more_info']) : ''), $response);
         }
 
         $success = $response->toArray(false);

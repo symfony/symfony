@@ -24,7 +24,7 @@
             </trans-unit>
             <trans-unit id="101">
                 <source>The selected choice is invalid.</source>
-                <target>Seçilen seçim geçersiz.</target>
+                <target>Seçilen seçenek geçersiz.</target>
             </trans-unit>
             <trans-unit id="102">
                 <source>The collection is invalid.</source>
@@ -120,7 +120,7 @@
             </trans-unit>
             <trans-unit id="125" resname="Please enter a valid email address.">
                 <source>This value is not a valid email address.</source>
-                <target>Bu değer geçerli bir e-mail adresi değildir.</target>
+                <target>Bu değer geçerli bir e-posta adresi değildir.</target>
             </trans-unit>
             <trans-unit id="126" resname="Please select a valid option.">
                 <source>This value is not a valid option.</source>
@@ -132,7 +132,7 @@
             </trans-unit>
             <trans-unit id="128" resname="Please enter a valid week.">
                 <source>This value is not a valid week.</source>
-                <target>Bu değer geçerli hafta değildir.</target>
+                <target>Bu değer geçerli bir hafta değildir.</target>
             </trans-unit>
             <trans-unit id="129" resname="Please enter a valid UUID.">
                 <source>This value is not a valid UUID.</source>

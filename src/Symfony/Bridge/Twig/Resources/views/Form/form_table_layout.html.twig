@@ -48,6 +48,7 @@
 {# Flow #}
 
 {%- block navigator_flow_widget -%}
+    {{- block('navigator_flow_default_button') -}}
     <div {{ block('widget_container_attributes') }}>
         {%- for child in form|filter(child => not child.rendered) -%}
             {{- loop.first ? '' : ' ' -}}

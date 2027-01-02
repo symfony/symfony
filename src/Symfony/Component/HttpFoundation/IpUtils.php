@@ -243,6 +243,8 @@ class IpUtils
      *
      * @param int<0, 4>  $v4Bytes
      * @param int<0, 16> $v6Bytes
+     *
+     * @throws \InvalidArgumentException When $ip is not a valid IP address
      */
     public static function anonymize(string $ip, int $v4Bytes = 1, int $v6Bytes = 8): string
     {
@@ -277,7 +279,10 @@ class IpUtils
             return '::'.implode(':', str_split($mask, 4));
         };
 
-        $packedAddress = inet_pton($ip);
+        if (false === $packedAddress = inet_pton($ip)) {
+            throw new \InvalidArgumentException(\sprintf('"%s" is not a valid IP address.', $ip));
+        }
+
         if (4 === \strlen($packedAddress)) {
             $mask = rtrim(str_repeat('255.', 4 - $v4Bytes).str_repeat('0.', $v4Bytes), '.');
         } elseif (str_starts_with($packedAddress, str_repeat("\0", 10)."\xff\xff")) {

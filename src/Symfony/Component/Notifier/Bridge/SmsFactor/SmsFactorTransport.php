@@ -18,6 +18,7 @@ use Symfony\Component\Notifier\Message\SentMessage;
 use Symfony\Component\Notifier\Message\SmsMessage;
 use Symfony\Component\Notifier\Transport\AbstractTransport;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
+use Symfony\Contracts\HttpClient\Exception\DecodingExceptionInterface;
 use Symfony\Contracts\HttpClient\Exception\TransportExceptionInterface;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 
@@ -83,7 +84,11 @@ final class SmsFactorTransport extends AbstractTransport
             throw new TransportException('Could not reach the remote SMSFactor server.', $response, 0, $e);
         }
 
-        $responseData = $response->toArray(false);
+        try {
+            $responseData = $response->toArray(false);
+        } catch (DecodingExceptionInterface) {
+            $responseData = ['message' => $response->getContent(false)];
+        }
 
         if (1 !== ($responseData['status'] ?? null) || 200 !== $statusCode) {
             throw new TransportException('Unable to send the SMS: '.($responseData['details'] ?? $responseData['message'] ?? 'Unknown error'), $response);

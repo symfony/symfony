@@ -18,6 +18,7 @@ use Symfony\Component\Notifier\Message\MessageInterface;
 use Symfony\Component\Notifier\Message\SentMessage;
 use Symfony\Component\Notifier\Transport\AbstractTransport;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
+use Symfony\Contracts\HttpClient\Exception\DecodingExceptionInterface;
 use Symfony\Contracts\HttpClient\Exception\TransportExceptionInterface;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 
@@ -59,11 +60,15 @@ final class LineNotifyTransport extends AbstractTransport
         }
 
         if (200 !== $statusCode) {
-            $result = $response->toArray(false);
+            try {
+                $result = $response->toArray(false);
+            } catch (DecodingExceptionInterface) {
+                $result = [];
+            }
 
             $originalContent = $message->getSubject();
-            $errorCode = $result['status'];
-            $errorMessage = trim($result['message']);
+            $errorCode = $result['status'] ?? $statusCode;
+            $errorMessage = trim($result['message'] ?? $response->getContent(false));
             throw new TransportException(\sprintf('Unable to post the Line message: "%s" (%d: "%s").', $originalContent, $errorCode, $errorMessage), $response);
         }
 

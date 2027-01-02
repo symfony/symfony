@@ -57,6 +57,10 @@ final class ArrayShapeGenerator
                 $typeString .= '|null';
             }
 
+            if ($node instanceof EnumNode && $node->hasDefaultValue() && null === $node->getDefaultValue() && !\in_array(null, $node->getValues(), true)) {
+                $typeString .= '|null';
+            }
+
             if (str_ends_with($typeString, '|null')) {
                 return substr_replace($typeString, '|\\'.ParamConfigurator::class, -5, 0);
             }

@@ -18,6 +18,8 @@ use Symfony\Component\Notifier\Message\SentMessage;
 use Symfony\Component\Notifier\Message\SmsMessage;
 use Symfony\Component\Notifier\Transport\AbstractTransport;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
+use Symfony\Contracts\HttpClient\Exception\DecodingExceptionInterface;
+use Symfony\Contracts\HttpClient\Exception\TransportExceptionInterface;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 
 final class OrangeSmsTransport extends AbstractTransport
@@ -76,10 +78,20 @@ final class OrangeSmsTransport extends AbstractTransport
             'json' => $payload,
         ]);
 
-        if (201 !== $response->getStatusCode()) {
-            $content = $response->toArray(false);
-            $errorMessage = $content['requestError']['serviceException']['messageId'] ?? '';
-            $errorInfo = $content['requestError']['serviceException']['text'] ?? '';
+        try {
+            $statusCode = $response->getStatusCode();
+        } catch (TransportExceptionInterface $e) {
+            throw new TransportException('Could not reach the remote Orange server.', $response, 0, $e);
+        }
+
+        if (201 !== $statusCode) {
+            try {
+                $content = $response->toArray(false);
+            } catch (DecodingExceptionInterface) {
+                $content = [];
+            }
+            $errorMessage = $content['requestError']['serviceException']['messageId'] ?? $statusCode;
+            $errorInfo = $content['requestError']['serviceException']['text'] ?? $response->getContent(false);
 
             throw new TransportException(\sprintf('Unable to send the SMS: "%s" (%s).', $errorMessage, $errorInfo), $response);
         }
@@ -102,7 +114,13 @@ final class OrangeSmsTransport extends AbstractTransport
             'body' => $args,
         ]);
 
-        if (200 !== $response->getStatusCode()) {
+        try {
+            $statusCode = $response->getStatusCode();
+        } catch (TransportExceptionInterface $e) {
+            throw new TransportException('Could not reach the remote Orange server.', $response, 0, $e);
+        }
+
+        if (200 !== $statusCode) {
             throw new TransportException('Failed to get Orange access token.', $response);
         }
 

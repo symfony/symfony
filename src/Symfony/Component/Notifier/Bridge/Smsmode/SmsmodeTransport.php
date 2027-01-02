@@ -29,6 +29,9 @@ final class SmsmodeTransport extends AbstractTransport
 {
     protected const HOST = 'rest.smsmode.com';
 
+    // The GSM alphabet, and the letters that smsmode replaces with their plain version
+    private const NON_UNICODE_TEXT = '/^[\n\f\r -_a-~¡£¤¥§¿ÄÅÆÇÉÑÖØÜßàäåæèéìñòöøùüΓΔΘΛΞΠΣΦΨΩ€çêëô]*$/Du';
+
     public function __construct(
         #[\SensitiveParameter] private readonly string $apiKey,
         private readonly ?string $from = null,
@@ -61,6 +64,8 @@ final class SmsmodeTransport extends AbstractTransport
 
         $options = $message->getOptions()?->toArray() ?? [];
         $options['body']['text'] = $message->getSubject();
+        // With the default "GSM7", other characters like emojis or Cyrillic letters are lost
+        $options['body']['encoding'] ??= preg_match(self::NON_UNICODE_TEXT, $message->getSubject()) ? 'GSM7' : 'UNICODE';
         $options['recipient']['to'] = $message->getPhone();
         $options['from'] = $message->getFrom() ?: $this->from;
 

@@ -28,9 +28,9 @@ use Symfony\Contracts\HttpClient\HttpClientInterface;
  */
 final class InstagramTransportTest extends TransportTestCase
 {
-    public static function createTransport(?HttpClientInterface $client = null, int $pollAttempts = InstagramTransport::POLL_ATTEMPTS): InstagramTransport
+    public static function createTransport(?HttpClientInterface $client = null, int $pollAttempts = InstagramTransport::POLL_ATTEMPTS, float $pollDelay = 0.0): InstagramTransport
     {
-        return new InstagramTransport('ig-access-token', '17841400000000000', 'v22.0', $client ?? new MockHttpClient(), null, $pollAttempts, 0.0);
+        return new InstagramTransport('ig-access-token', '17841400000000000', 'v22.0', $client ?? new MockHttpClient(), null, $pollAttempts, $pollDelay);
     }
 
     public static function toStringProvider(): iterable
@@ -141,6 +141,33 @@ final class InstagramTransportTest extends TransportTestCase
 
         self::assertSame('media-1', self::createTransport($client)->send($message)->getMessageId());
         self::assertSame(3, $statusCalls);
+    }
+
+    public function testSendPausesEachStatusRequestAfterTheFirst()
+    {
+        $statusCalls = 0;
+        $pauses = [];
+        $client = new MockHttpClient(static function (string $method, string $url) use (&$statusCalls, &$pauses): MockResponse {
+            if (str_contains($url, '/media_publish')) {
+                return new MockResponse(json_encode(['id' => 'media-1'], \JSON_THROW_ON_ERROR));
+            }
+
+            if ('GET' === $method) {
+                $call = ++$statusCalls;
+
+                return new MockResponse(json_encode([
+                    'id' => 'container-1',
+                    'status_code' => $call < 3 ? 'IN_PROGRESS' : 'FINISHED',
+                ], \JSON_THROW_ON_ERROR), ['pause_handler' => static function (float $duration) use ($call, &$pauses) { $pauses[$call] = $duration; }]);
+            }
+
+            return new MockResponse(json_encode(['id' => 'container-1'], \JSON_THROW_ON_ERROR));
+        });
+
+        $message = (new ChatMessage('Caption'))->options((new InstagramOptions())->imageUrl('https://cdn.example.com/a.jpg'));
+
+        self::assertSame('media-1', self::createTransport($client, 5, 1.5)->send($message)->getMessageId());
+        self::assertSame([2 => 1.5, 3 => 1.5], $pauses);
     }
 
     public function testSendThrowsWhenTheContainerFailsToProcess()

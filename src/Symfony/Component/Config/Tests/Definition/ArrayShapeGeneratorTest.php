@@ -73,9 +73,29 @@ class ArrayShapeGeneratorTest extends TestCase
         $nullableBooleanNode->setDefaultValue(null);
 
         yield [$nullableBooleanNode, 'bool|\Symfony\Component\Config\Loader\ParamConfigurator|null'];
-        yield [new EnumNode('node', values: ['a', 'b']), '"a"|"b"'];
+        yield [new EnumNode('node', values: ['a', 'b']), '"a"|"b"|\Symfony\Component\Config\Loader\ParamConfigurator,'];
         yield [new EnumNode('node', enumFqcn: StringBackedTestEnum::class), 'value-of<\Symfony\Component\Config\Tests\Fixtures\StringBackedTestEnum>|\Symfony\Component\Config\Tests\Fixtures\StringBackedTestEnum'];
         yield [new EnumNode('node', enumFqcn: IntegerBackedTestEnum::class), 'value-of<\Symfony\Component\Config\Tests\Fixtures\IntegerBackedTestEnum>|\Symfony\Component\Config\Tests\Fixtures\IntegerBackedTestEnum'];
+
+        $nullableEnumNode = new EnumNode('node', null, ['a', 'b']);
+        $nullableEnumNode->setDefaultValue(null);
+
+        yield [$nullableEnumNode, '"a"|"b"|\Symfony\Component\Config\Loader\ParamConfigurator|null'];
+
+        $enumNodeWithNullValue = new EnumNode('node', null, [null, 'a', 'b']);
+        $enumNodeWithNullValue->setDefaultValue(null);
+
+        yield [$enumNodeWithNullValue, 'null|"a"|"b"|\Symfony\Component\Config\Loader\ParamConfigurator,'];
+
+        $enumNodeWithDefault = new EnumNode('node', null, ['a', 'b']);
+        $enumNodeWithDefault->setDefaultValue('a');
+
+        yield [$enumNodeWithDefault, '"a"|"b"|\Symfony\Component\Config\Loader\ParamConfigurator,'];
+
+        $nullableFqcnEnumNode = new EnumNode('node', null, [], '.', StringBackedTestEnum::class);
+        $nullableFqcnEnumNode->setDefaultValue(null);
+
+        yield [$nullableFqcnEnumNode, 'value-of<\Symfony\Component\Config\Tests\Fixtures\StringBackedTestEnum>|\Symfony\Component\Config\Tests\Fixtures\StringBackedTestEnum|\Symfony\Component\Config\Loader\ParamConfigurator|null'];
         yield [new ScalarNode('node'), 'scalar|\Symfony\Component\Config\Loader\ParamConfigurator|null'];
         yield [new VariableNode('node'), 'mixed'];
 

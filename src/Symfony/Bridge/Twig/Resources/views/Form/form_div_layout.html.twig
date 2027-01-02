@@ -466,7 +466,18 @@
 
 {# Flow #}
 
+{%- block navigator_flow_default_button -%}
+    {#- the Enter key clicks the first button of the form, so the one that moves forward needs a hidden copy before "previous" -#}
+    {%- set forward = form.next ?? form.finish ?? null -%}
+    {%- if forward and not forward.rendered and forward is not same as(form|first) -%}
+        {%- with {attr: forward.vars.attr|merge({class: false, hidden: true})} -%}
+            <button type="submit" name="{{ forward.vars.full_name }}"{% if forward.vars.disabled %} disabled="disabled"{% endif %}{{ block('attributes') }}></button>
+        {%- endwith -%}
+    {%- endif -%}
+{%- endblock navigator_flow_default_button -%}
+
 {%- block navigator_flow_widget -%}
+    {{- block('navigator_flow_default_button') -}}
     <div {{ block('widget_container_attributes') }}>
         {%- for child in form|filter(child => not child.rendered) -%}
             {{- loop.first ? '' : ' ' -}}

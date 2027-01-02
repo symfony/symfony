@@ -80,23 +80,23 @@
             </trans-unit>
             <trans-unit id="21">
                 <source>Sign in</source>
-                <target state="needs-review-translation">Entrar</target>
+                <target>Entrar</target>
             </trans-unit>
             <trans-unit id="22">
                 <source>Click on the button below to confirm you want to sign in. This link will expire in %count% hour.|Click on the button below to confirm you want to sign in. This link will expire in %count% hours.</source>
-                <target state="needs-review-translation">Clique no botão abaixo para confirmar que deseja entrar. Este link expira em %count% hora.|Clique no botão abaixo para confirmar que deseja entrar. Este link expira em %count% horas.</target>
+                <target>Clique no botão abaixo para confirmar que deseja entrar. Este link expira em %count% hora.|Clique no botão abaixo para confirmar que deseja entrar. Este link expira em %count% horas.</target>
             </trans-unit>
             <trans-unit id="23">
                 <source>Click on the link to confirm you want to sign in. This link will expire in %count% hour.|Click on the link to confirm you want to sign in. This link will expire in %count% hours.</source>
-                <target state="needs-review-translation">Clique no link para confirmar que deseja entrar. Este link expira em %count% hora.|Clique no link para confirmar que deseja entrar. Este link expira em %count% horas.</target>
+                <target>Clique no link para confirmar que deseja entrar. Este link expira em %count% hora.|Clique no link para confirmar que deseja entrar. Este link expira em %count% horas.</target>
             </trans-unit>
             <trans-unit id="24">
                 <source>Click on the button below to confirm you want to sign in. This link will expire in %count% minute.|Click on the button below to confirm you want to sign in. This link will expire in %count% minutes.</source>
-                <target state="needs-review-translation">Clique no botão abaixo para confirmar que deseja entrar. Este link expira em %count% minuto.|Clique no botão abaixo para confirmar que deseja entrar. Este link expira em %count% minutos.</target>
+                <target>Clique no botão abaixo para confirmar que deseja entrar. Este link expira em %count% minuto.|Clique no botão abaixo para confirmar que deseja entrar. Este link expira em %count% minutos.</target>
             </trans-unit>
             <trans-unit id="25">
                 <source>Click on the link to confirm you want to sign in. This link will expire in %count% minute.|Click on the link to confirm you want to sign in. This link will expire in %count% minutes.</source>
-                <target state="needs-review-translation">Clique no link para confirmar que deseja entrar. Este link expira em %count% minuto.|Clique no link para confirmar que deseja entrar. Este link expira em %count% minutos.</target>
+                <target>Clique no link para confirmar que deseja entrar. Este link expira em %count% minuto.|Clique no link para confirmar que deseja entrar. Este link expira em %count% minutos.</target>
             </trans-unit>
         </body>
     </file>

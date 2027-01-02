@@ -206,6 +206,26 @@ class IpUtilsTest extends TestCase
         ];
     }
 
+    #[DataProvider('invalidAnonymizeIpData')]
+    public function testAnonymizeInvalidIp(string $ip)
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('is not a valid IP address.');
+
+        IpUtils::anonymize($ip);
+    }
+
+    public static function invalidAnonymizeIpData(): array
+    {
+        return [
+            ['not-an-ip'],
+            ['999.1.1.1'],
+            [''],
+            ['[not-an-ip]'],
+            ['%eth0'],
+        ];
+    }
+
     public function testAnonymizeV4WithNegativeBytes()
     {
         $this->expectException(\InvalidArgumentException::class);

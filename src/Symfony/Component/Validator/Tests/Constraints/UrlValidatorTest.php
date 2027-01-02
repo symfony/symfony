@@ -489,6 +489,19 @@ class UrlValidatorTest extends ConstraintValidatorTestCase
         yield ['http://127.0.0.1', false, true];
         yield ['http://127.0.0.1', true, false];
         yield ['http://127.0.0.1.', true, false];
+        yield ['http://[::1]', true, false];
+        yield ['http://[::ffff:127.0.0.1]', false, true];
+        yield ['http://[::ffff:127.0.0.1]', true, false];
+        yield ['http://127.1', false, true];
+        yield ['http://127.1', true, false];
+        yield ['http://0177.0.0.1', true, false];
+        yield ['http://0x7f.0.0.1', true, false];
+        yield ['http://127.0.0.0X1.', true, false];
+        yield ['http://１２７.０.０.１', true, false];
+        yield ['http://127.0.0.0ｘ1', true, false];
+        yield ['http://127.0.0.０x1', true, false];
+        yield ['https://example.0xyz', true, false];
+        yield ['https://example.0xyz', false, true];
         yield ['http://user.pass@local', false, true];
         yield ['http://user.pass@local', true, false];
         yield ['https://example.com', true, true];
@@ -496,6 +509,8 @@ class UrlValidatorTest extends ConstraintValidatorTestCase
         yield ['https://example.com.', true, true];
         yield ['http://foo/bar.png', false, true];
         yield ['http://foo/bar.png', true, false];
+        yield ['https://1.2.3.example.com', true, true];
+        yield ['https://пример.рф', true, true];
         yield ['https://example.com.org', true, true];
         yield ['https://example.com.org', false, true];
     }

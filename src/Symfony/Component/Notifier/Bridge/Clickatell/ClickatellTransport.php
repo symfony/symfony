@@ -18,6 +18,7 @@ use Symfony\Component\Notifier\Message\SentMessage;
 use Symfony\Component\Notifier\Message\SmsMessage;
 use Symfony\Component\Notifier\Transport\AbstractTransport;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
+use Symfony\Contracts\HttpClient\Exception\DecodingExceptionInterface;
 use Symfony\Contracts\HttpClient\Exception\TransportExceptionInterface;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 
@@ -88,9 +89,14 @@ final class ClickatellTransport extends AbstractTransport
             return $sentMessage;
         }
 
-        $content = $response->toArray(false);
-        $errorCode = $content['error']['code'] ?? '';
-        $errorInfo = $content['error']['description'] ?? '';
+        try {
+            $content = $response->toArray(false);
+        } catch (DecodingExceptionInterface) {
+            $content = [];
+        }
+
+        $errorCode = $content['error']['code'] ?? $statusCode;
+        $errorInfo = $content['error']['description'] ?? $response->getContent(false);
         $errorDocumentation = $content['error']['documentation'] ?? '';
 
         throw new TransportException(\sprintf('Unable to send SMS with Clickatell: Error code %d with message "%s" (%s).', $errorCode, $errorInfo, $errorDocumentation), $response);

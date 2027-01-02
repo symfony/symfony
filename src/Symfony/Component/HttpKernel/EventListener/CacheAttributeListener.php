@@ -13,6 +13,7 @@ namespace Symfony\Component\HttpKernel\EventListener;
 
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 use Symfony\Component\ExpressionLanguage\ExpressionLanguage;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\HeaderBag;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -132,7 +133,8 @@ class CacheAttributeListener implements EventSubscriberInterface
             }
         };
         // Checked before the attributes are applied, since setSharedMaxAge() makes the response public
-        $hasPublicOrPrivateCacheControlDirective = $hasCacheControlDirective('public') || $hasCacheControlDirective('private');
+        // A BinaryFileResponse is public by default, so this doesn't tell that the controller made it public
+        $hasPublicOrPrivateCacheControlDirective = $hasCacheControlDirective('private') || ($hasCacheControlDirective('public') && !$response instanceof BinaryFileResponse);
 
         foreach (array_reverse($attributes) as $cache) {
             if (null !== $cache->smaxage && !$hasCacheControlDirective('s-maxage')) {

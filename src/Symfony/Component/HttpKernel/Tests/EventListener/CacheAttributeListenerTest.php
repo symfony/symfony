@@ -16,6 +16,7 @@ use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Symfony\Bridge\PhpUnit\ClockMock;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Attribute\Cache;
@@ -496,6 +497,30 @@ class CacheAttributeListenerTest extends TestCase
 
         $this->assertTrue($response->headers->hasCacheControlDirective('public'));
         $this->assertFalse($response->headers->hasCacheControlDirective('private'));
+    }
+
+    #[TestWith([false, 'max-age=86400, private'])]
+    #[TestWith([true, 'max-age=86400, public'])]
+    #[TestWith([null, 'max-age=86400, public'])]
+    public function testAttributeReplacesDefaultPublicOfBinaryFileResponse(?bool $public, string $expected)
+    {
+        $request = $this->createRequest(new Cache(maxage: 86400, public: $public));
+        $response = new BinaryFileResponse(__FILE__);
+
+        $this->listener->onKernelResponse($this->createEventMock($request, $response));
+
+        $this->assertSame($expected, $response->headers->get('Cache-Control'));
+    }
+
+    public function testAttributeRespectsExplicitPrivateBinaryFileResponse()
+    {
+        $request = $this->createRequest(new Cache(public: true));
+        $response = new BinaryFileResponse(__FILE__, 200, [], false);
+        $response->setPrivate();
+
+        $this->listener->onKernelResponse($this->createEventMock($request, $response));
+
+        $this->assertSame('private', $response->headers->get('Cache-Control'));
     }
 
     public static function provideVaryHeaderScenarios(): \Traversable

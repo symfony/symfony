@@ -11,12 +11,14 @@
 
 namespace Symfony\Component\Serializer;
 
+use Symfony\Component\Serializer\Attribute\XmlRootNodeName;
 use Symfony\Component\Serializer\Encoder\ChainDecoder;
 use Symfony\Component\Serializer\Encoder\ChainEncoder;
 use Symfony\Component\Serializer\Encoder\ContextAwareDecoderInterface;
 use Symfony\Component\Serializer\Encoder\ContextAwareEncoderInterface;
 use Symfony\Component\Serializer\Encoder\DecoderInterface;
 use Symfony\Component\Serializer\Encoder\EncoderInterface;
+use Symfony\Component\Serializer\Encoder\XmlEncoder;
 use Symfony\Component\Serializer\Exception\InvalidArgumentException;
 use Symfony\Component\Serializer\Exception\LogicException;
 use Symfony\Component\Serializer\Exception\NotNormalizableValueException;
@@ -143,6 +145,13 @@ class Serializer implements SerializerInterface, NormalizerInterface, Denormaliz
     {
         if (!$this->supportsEncoding($format, $context)) {
             throw new UnsupportedFormatException(\sprintf('Serialization for the format "%s" is not supported.', $format));
+        }
+
+        if ('xml' === $format && \is_object($data) && !isset($context[XmlEncoder::ROOT_NODE_NAME])) {
+            $attribute = (new \ReflectionObject($data))->getAttributes(XmlRootNodeName::class)[0] ?? null;
+            if (null !== $attribute) {
+                $context[XmlEncoder::ROOT_NODE_NAME] = $attribute->newInstance()->name;
+            }
         }
 
         if ($this->encoder->needsNormalization($format, $context)) {

@@ -29,6 +29,8 @@ final class MessageConverter
     public static function toEmail(Message $message): Email
     {
         if ($message instanceof Email) {
+            $message->inlineReferencedParts();
+
             return $message;
         }
 

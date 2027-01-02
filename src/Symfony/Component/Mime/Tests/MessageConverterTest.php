@@ -72,6 +72,50 @@ class MessageConverterTest extends TestCase
         );
     }
 
+    public function testToEmailMakesReferencedPartsInline()
+    {
+        $email = (new Email())
+            ->html('<img src="cid:logo.png"><td background=cid:bg@example.com><img src="CID:twice.png"> cid:terms.pdf')
+            ->addPart($logo = new DataPart('png', 'logo.png', 'image/png'))
+            ->addPart($background = (new DataPart('png', 'bg.png', 'image/png'))->setContentId('bg@example.com'))
+            ->addPart($twice = new DataPart('png', 'twice.png', 'image/png'))
+            ->addPart($duplicate = new DataPart('png', 'twice.png', 'image/png'))
+            ->addPart($terms = new DataPart('pdf', 'terms.pdf', 'application/pdf'));
+
+        $this->assertSame($email, MessageConverter::toEmail($email));
+
+        $this->assertSame('inline', $logo->getDisposition());
+        $this->assertSame('inline', $background->getDisposition());
+        $this->assertSame('bg.png', $background->getName());
+        $this->assertSame('inline', $twice->getDisposition());
+        $this->assertSame('attachment', $duplicate->getDisposition());
+        $this->assertSame('attachment', $terms->getDisposition());
+        $this->assertFalse($logo->hasContentId());
+    }
+
+    public function testToEmailKeepsAttachmentNamedLikeInlinePart()
+    {
+        $email = (new Email())
+            ->html('<img src="cid:logo.png">')
+            ->addPart($attachment = new DataPart('upload', 'logo.png', 'image/png'))
+            ->addPart((new DataPart('png', 'logo.png', 'image/png'))->asInline());
+
+        MessageConverter::toEmail($email);
+
+        $this->assertSame('attachment', $attachment->getDisposition());
+    }
+
+    public function testToEmailMakesPartsReferencedByStreamInline()
+    {
+        $html = fopen('php://memory', 'r+');
+        fwrite($html, '<img src="cid:logo.png">');
+        $email = (new Email())->html($html)->addPart($logo = new DataPart('png', 'logo.png', 'image/png'));
+
+        MessageConverter::toEmail($email);
+
+        $this->assertSame('inline', $logo->getDisposition());
+    }
+
     private function assertConversion(Email $expected)
     {
         $r = new \ReflectionMethod($expected, 'generateBody');

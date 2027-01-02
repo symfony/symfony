@@ -468,6 +468,58 @@ class Email extends Message
         return $this->cachedBody = $part;
     }
 
+    /**
+     * Makes the parts that the HTML references inline, for the transports that send them without generating the body.
+     *
+     * @internal
+     */
+    public function inlineReferencedParts(): void
+    {
+        // a body that cannot be read twice is left to the transport
+        if (!$this->attachments || null === $this->html || (\is_resource($this->html) && !stream_get_meta_data($this->html)['seekable'])) {
+            return;
+        }
+
+        $html = (new TextPart($this->html, $this->htmlCharset, 'html'))->getBody();
+
+        foreach (array_unique(self::getCidReferences($html)) as $name) {
+            $referencedPart = null;
+            foreach ($this->attachments as $part) {
+                if ($name !== $part->getName() && (!$part->hasContentId() || $name !== $part->getContentId())) {
+                    continue;
+                }
+                if ('inline' === $part->getDisposition()) {
+                    continue 2;
+                }
+                $referencedPart ??= $part;
+            }
+            $referencedPart?->asInline();
+        }
+    }
+
+    /**
+     * @return array<string, string> The referenced names or content ids, indexed by the references
+     */
+    private static function getCidReferences(string $html): array
+    {
+        // (*SKIP) resumes at the end of a tag that has no reference, instead of scanning the tag again from each tag opener inside it
+        $regexes = [
+            '<img\s++(?:[^>]*src\s*=\s*(?:([\'"])(cid:.+?)\\1|(cid:[^>\s]+))|[^>]*+(*SKIP)(*F))',
+            '<\w+\s++(?:[^>]*background\s*=\s*(?:([\'"])(cid:.+?)\\1|(cid:[^>\s]+))|[^>]*+(*SKIP)(*F))',
+        ];
+        $references = $tmpMatches = [];
+        foreach ($regexes as $regex) {
+            preg_match_all('/'.$regex.'/i', $html, $tmpMatches);
+            foreach (array_merge($tmpMatches[2], $tmpMatches[3]) as $reference) {
+                if ('' !== $reference) {
+                    $references[$reference] = substr($reference, 4);
+                }
+            }
+        }
+
+        return $references;
+    }
+
     private function prepareParts(): ?array
     {
         $references = [];
@@ -476,21 +528,7 @@ class Email extends Message
         if (null !== $html) {
             $htmlPart = new TextPart($html, $this->htmlCharset, 'html');
             $html = $htmlPart->getBody();
-
-            // (*SKIP) resumes at the end of a tag that has no reference, instead of scanning the tag again from each tag opener inside it
-            $regexes = [
-                '<img\s++(?:[^>]*src\s*=\s*(?:([\'"])(cid:.+?)\\1|(cid:[^>\s]+))|[^>]*+(*SKIP)(*F))',
-                '<\w+\s++(?:[^>]*background\s*=\s*(?:([\'"])(cid:.+?)\\1|(cid:[^>\s]+))|[^>]*+(*SKIP)(*F))',
-            ];
-            $tmpMatches = [];
-            foreach ($regexes as $regex) {
-                preg_match_all('/'.$regex.'/i', $html, $tmpMatches);
-                foreach (array_merge($tmpMatches[2], $tmpMatches[3]) as $reference) {
-                    if ('' !== $reference) {
-                        $references[$reference] = substr($reference, 4);
-                    }
-                }
-            }
+            $references = self::getCidReferences($html);
         }
         $names = array_unique($references);
 

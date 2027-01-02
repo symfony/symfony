@@ -2550,6 +2550,16 @@ abstract class AbstractLayoutTestCase extends FormLayoutTestCase
         $this->assertSame('<input type="text" id="text" name="text" required="required" foo="foo" value="value" />', $html);
     }
 
+    public function testWidgetAriaAttributeIsTrueIfTrue()
+    {
+        $form = $this->factory->createNamed('text', TextType::class, null, [
+            'attr' => ['aria-hidden' => true, 'aria-busy' => false],
+        ]);
+
+        // aria-hidden="aria-hidden" would be ignored by browsers
+        $this->assertMatchesXpath($this->renderWidget($form->createView()), '//input[@aria-hidden="true"][not(@aria-busy)]');
+    }
+
     public function testWidgetAttributeHiddenIfFalse()
     {
         $form = $this->factory->createNamed('text', 'Symfony\Component\Form\Extension\Core\Type\TextType', 'value', [

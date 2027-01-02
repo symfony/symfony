@@ -495,7 +495,7 @@
         {%- if attrname in ['placeholder', 'title'] -%}
             {{- attrname }}="{{ translation_domain is same as(false) or attrvalue is null ? attrvalue : attrvalue|trans(attrvalue.trans is defined ? {} : attr_translation_parameters, translation_domain) }}"
         {%- elseif attrvalue is same as(true) -%}
-            {{- attrname }}="{{ attrname }}"
+            {{- attrname }}="{{ attrname starts with 'aria-' ? 'true' : attrname }}"
         {%- elseif attrvalue is not same as(false) -%}
             {{- attrname }}="{{ attrvalue }}"
         {%- endif -%}

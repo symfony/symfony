@@ -72,11 +72,11 @@
             </trans-unit>
             <trans-unit id="19">
                 <source>Too many failed login attempts, please try again in %minutes% minute.</source>
-                <target>العديد من محاولات الدخول الفاشلة، يرجى اعادة المحاولة بعد %minutes% دقيقة.</target>
+                <target>العديد من محاولات الدخول الفاشلة، يرجى إعادة المحاولة بعد %minutes% دقيقة.</target>
             </trans-unit>
             <trans-unit id="20">
                 <source>Too many failed login attempts, please try again in %minutes% minutes.</source>
-                <target>العديد من محاولات الدخول الفاشلة ، يرجى اعادة المحاولة بعد %minutes% دقائق.</target>
+                <target>العديد من محاولات الدخول الفاشلة، يرجى إعادة المحاولة بعد %minutes% دقائق.</target>
             </trans-unit>
             <trans-unit id="21">
                 <source>Sign in</source>

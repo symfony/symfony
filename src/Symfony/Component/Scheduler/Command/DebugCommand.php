@@ -20,6 +20,7 @@ use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Style\SymfonyStyle;
 use Symfony\Component\Scheduler\RecurringMessage;
 use Symfony\Component\Scheduler\Schedule;
+use Symfony\Component\Scheduler\Trigger\StatefulTriggerInterface;
 use Symfony\Contracts\Cache\ItemInterface;
 use Symfony\Contracts\Service\ServiceProviderInterface;
 
@@ -96,8 +97,13 @@ final class DebugCommand extends Command
                 continue;
             }
             $effectiveDate = $date;
-            if ('now' === $dateOption && null !== $checkpoint = self::getStatefulCheckpointTime($schedule, $name)) {
-                $effectiveDate = $checkpoint;
+            if ('now' === $dateOption && $checkpoint = self::getStatefulCheckpoint($schedule, $name)) {
+                [$effectiveDate, $startedAt] = $checkpoint;
+                foreach ($messages as $message) {
+                    if (($trigger = $message->getTrigger()) instanceof StatefulTriggerInterface) {
+                        $trigger->continue($startedAt);
+                    }
+                }
                 $io->comment(\sprintf('Schedule "%s" is stateful: next run dates computed from stored checkpoint %s.', $name, $effectiveDate->format('r')));
             }
             $io->table(
@@ -110,14 +116,16 @@ final class DebugCommand extends Command
     }
 
     /**
-     * Returns a stateful schedule's last-run time, read from its cache without populating it.
+     * Returns the last-run time and the start of a stateful schedule, read from its cache without populating it.
      *
      * This mirrors the worker's checkpoint storage (key and `[\DateTimeImmutable $time, int $index,
      * \DateTimeImmutable $from]` tuple, owned by {@see \Symfony\Component\Scheduler\Generator\Checkpoint}).
      * It is a best-effort base date for the displayed next runs, not an exact replay of the worker;
      * anything unexpected falls back to `null` so `debug:scheduler` keeps using `now` instead of crashing.
+     *
+     * @return array{\DateTimeImmutable, \DateTimeImmutable}|null
      */
-    private static function getStatefulCheckpointTime(Schedule $schedule, string $name): ?\DateTimeImmutable
+    private static function getStatefulCheckpoint(Schedule $schedule, string $name): ?array
     {
         if (!$state = $schedule->getState()) {
             return null;
@@ -133,7 +141,7 @@ final class DebugCommand extends Command
             return null;
         }
 
-        return ($checkpoint[0] ?? null) instanceof \DateTimeImmutable ? $checkpoint[0] : null;
+        return ($checkpoint[0] ?? null) instanceof \DateTimeImmutable && ($checkpoint[2] ?? null) instanceof \DateTimeImmutable ? [$checkpoint[0], $checkpoint[2]] : null;
     }
 
     /**

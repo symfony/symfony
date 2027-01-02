@@ -185,6 +185,22 @@ class DebugCommandTest extends TestCase
         $this->assertStringContainsString('Mon, 15 Jan 2024 11:00:00 +0000', $display);
     }
 
+    public function testExecuteWithStatefulScheduleUsesTheStartOfTheSchedule()
+    {
+        $cache = new ArrayAdapter();
+        $cache->get('scheduler_checkpoint_schedule_name', static fn () => [new \DateTimeImmutable('2024-01-15 09:00:00 UTC'), 0, new \DateTimeImmutable('2024-01-15 08:20:00 UTC')]);
+        $schedule = (new Schedule())->add(RecurringMessage::every('1 week', new \stdClass(), '09:00 UTC'))->stateful($cache);
+
+        $schedules = $this->createStub(ServiceProviderInterface::class);
+        $schedules->method('getProvidedServices')->willReturn(['schedule_name' => $schedule]);
+        $schedules->method('get')->willReturn($schedule);
+
+        $tester = new CommandTester(new DebugCommand($schedules));
+        $tester->execute([], ['decorated' => false]);
+
+        $this->assertStringContainsString('Mon, 22 Jan 2024 09:00:00 +0000', $tester->getDisplay());
+    }
+
     public function testExecuteWithStatefulScheduleWithoutCheckpointFallsBackToNow()
     {
         // Stateful schedule but no checkpoint stored yet ⇒ command must not mention "stateful" and use "now".

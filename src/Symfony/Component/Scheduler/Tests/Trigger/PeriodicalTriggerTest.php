@@ -426,6 +426,44 @@ class PeriodicalTriggerTest extends TestCase
         $this->assertSame('10:00:01.000000', $run->format('H:i:s.u'));
     }
 
+    #[DataProvider('provideRelativeStarts')]
+    public function testRelativeStartIsResolvedFromTheStartOfTheSchedule(string $interval, string $from, string $expected)
+    {
+        $trigger = new PeriodicalTrigger($interval, $from, '2026-06-01');
+        $trigger->continue((new \DateTimeImmutable('2026-01-05 08:20:00'))->setTimezone(new \DateTimeZone('Asia/Tokyo')));
+
+        $this->assertEquals(new \DateTimeImmutable($expected), $trigger->getNextRunDate(new \DateTimeImmutable('2026-01-05 09:00:00')));
+    }
+
+    public static function provideRelativeStarts(): iterable
+    {
+        yield 'time of day' => ['1 week', '09:00', '2026-01-12 09:00:00'];
+        yield 'time of day, in seconds' => ['604800', '09:00', '2026-01-12 09:00:00'];
+        yield 'day of the week' => ['1 week', 'next wednesday 09:00', '2026-01-07 09:00:00'];
+        yield 'next day' => ['2 hours', 'tomorrow 09:00', '2026-01-06 09:00:00'];
+        yield 'interval' => ['1 hour', '+2 hours', '2026-01-05 10:20:00'];
+        yield 'now' => ['1 hour', 'now', '2026-01-05 09:20:00'];
+        yield 'full date' => ['1 week', '2026-01-01 09:00', '2026-01-08 09:00:00'];
+    }
+
+    #[DataProvider('provideStartsOfTheCurrentDay')]
+    public function testStartFollowsTheCurrentDay(string $interval, string $from, string $until)
+    {
+        $trigger = new PeriodicalTrigger($interval, $from, $until);
+        // the schedule started before the last clock change
+        $transitions = (new \DateTimeZone('Europe/Paris'))->getTransitions(time() - 366 * 86400, time());
+        $trigger->continue(new \DateTimeImmutable('@'.(end($transitions)['ts'] - 86400)));
+
+        $this->assertEquals(new \DateTimeImmutable($from), $trigger->getNextRunDate(new \DateTimeImmutable('midnight Europe/Paris')));
+    }
+
+    public static function provideStartsOfTheCurrentDay(): iterable
+    {
+        yield 'time of day with an interval of 24 hours' => ['24 hours', '09:00 Europe/Paris', '3000-01-01'];
+        yield 'time window' => ['1 hour', '08:00 Europe/Paris', '20:00 Europe/Paris'];
+        yield 'relative end' => ['1 hour', 'tomorrow 08:00 Europe/Paris', 'tomorrow 20:00 Europe/Paris'];
+    }
+
     private static function createTrigger(string|int|\DateInterval $interval): PeriodicalTrigger
     {
         return new PeriodicalTrigger($interval, '2023-03-19 13:45', '2023-06-19');

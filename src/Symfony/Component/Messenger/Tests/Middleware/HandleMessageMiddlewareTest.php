@@ -317,6 +317,45 @@ class HandleMessageMiddlewareTest extends MiddlewareTestCase
         $this->assertCount(1, $dispatched);
     }
 
+    public function testBatchHandlerThatThrowsDoesNotHaveToCallTheAcknowledger()
+    {
+        $exception = new \RuntimeException('Invalid message.');
+        $handler = new class($exception) implements BatchHandlerInterface {
+            use BatchHandlerTrait;
+
+            public function __construct(private \Exception $exception)
+            {
+            }
+
+            public function __invoke(DummyMessage $message, ?Acknowledger $ack = null)
+            {
+                throw $this->exception;
+            }
+
+            private function process(array $jobs): void
+            {
+            }
+        };
+
+        $middleware = new HandleMessageMiddleware(new HandlersLocator([
+            DummyMessage::class => [new HandlerDescriptor($handler)],
+        ]));
+
+        $acks = 0;
+        $ack = static function () use (&$acks) {
+            ++$acks;
+        };
+
+        try {
+            $middleware->handle(new Envelope(new DummyMessage('Hey'), [new AckStamp($ack)]), new StackMiddleware());
+            $this->fail('The batch handler should fail.');
+        } catch (HandlerFailedException $e) {
+            $this->assertSame([$exception], array_values($e->getWrappedExceptions()));
+        }
+
+        $this->assertSame(0, $acks);
+    }
+
     public function testBatchHandlerNoAck()
     {
         $handler = new class implements BatchHandlerInterface {

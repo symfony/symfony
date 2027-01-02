@@ -484,11 +484,11 @@ class Cookie
     }
 
     /**
-     * Rejects the semicolon, which ends the value and starts an attribute.
+     * Rejects the semicolon, which ends the value and starts an attribute, and the characters that PHP refuses in headers.
      */
     private static function validateRawValue(string $name, ?string $value): void
     {
-        if (str_contains($value ?? '', ';')) {
+        if (false !== strpbrk($value ?? '', ";\r\n\0")) {
             throw new \InvalidArgumentException(\sprintf('The raw value of the cookie "%s" contains invalid characters.', $name));
         }
     }

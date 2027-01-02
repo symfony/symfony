@@ -376,6 +376,27 @@ class ConnectionTest extends TestCase
         $connection->keepalive('1');
     }
 
+    public function testBatchKeepaliveSplitsLargeBatchesOnPostgreSql()
+    {
+        $driverConnection = $this->createMock(DBALConnection::class);
+        $driverConnection->method('getDatabasePlatform')->willReturn(new PostgreSQLPlatform());
+        $driverConnection->expects($this->exactly(2))->method('executeQuery')->with($this->stringContains('RETURNING id'))->willReturn($this->createStub(Result::class));
+
+        (new Connection([], $driverConnection))->keepaliveBatch(\array_map(\strval(...), range(1, 101)));
+    }
+
+    public function testBatchKeepaliveChecksTheIntervalBeforeUpdating()
+    {
+        $driverConnection = $this->createMock(DBALConnection::class);
+        $driverConnection->expects($this->never())->method('executeQuery');
+        $connection = new Connection(['redeliver_timeout' => 30], $driverConnection);
+
+        $this->expectException(TransportException::class);
+        $this->expectExceptionMessage('Doctrine redeliver_timeout (30s) cannot be smaller than the keepalive interval (60s).');
+
+        $connection->keepaliveBatch(['1', '2'], 60);
+    }
+
     public function testKeepaliveWrapsFailuresInTransportException()
     {
         $queryBuilder = $this->createStub(QueryBuilder::class);

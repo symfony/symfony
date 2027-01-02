@@ -20,6 +20,7 @@ use Doctrine\DBAL\Driver\Middleware\AbstractDriverMiddleware;
 use Doctrine\DBAL\DriverManager;
 use Doctrine\DBAL\Schema\DefaultSchemaManagerFactory;
 use Doctrine\DBAL\Tools\DsnParser;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RequiresPhpExtension;
 use PHPUnit\Framework\TestCase;
@@ -83,23 +84,37 @@ class DoctrinePostgreSqlKeepaliveIntegrationTest extends TestCase
         $this->driverConnection->close();
     }
 
-    public function testKeepaliveInterruptingASendCommitLeavesTheSendIntact()
+    #[DataProvider('provideKeepaliveSizes')]
+    public function testKeepaliveInterruptingASendCommitLeavesTheSendIntact(int $size)
     {
-        $inFlightId = $this->connection->send('{"message": "in-flight"}', []);
+        $ids = [];
+        for ($i = 0; $i < $size; ++$i) {
+            $ids[] = $this->connection->send('{"message": "in-flight"}', []);
+        }
 
         // What ConsumeMessagesCommand::handleSignal() runs when the keepalive alarm fires
         $connection = $this->connection;
         pcntl_async_signals(true);
-        pcntl_signal(\SIGALRM, static function () use ($connection, $inFlightId): void {
-            $connection->keepalive($inFlightId);
+        pcntl_signal(\SIGALRM, static function () use ($connection, $ids): void {
+            if (1 === \count($ids)) {
+                $connection->keepalive($ids[0]);
+            } else {
+                $connection->keepaliveBatch($ids);
+            }
         });
 
         $this->alarm->armed = true;
         $victimId = $this->connection->send('{"message": "victim"}', []);
 
         $this->assertSame(1, (int) $this->driverConnection->fetchOne('SELECT COUNT(*) FROM keepalive_queue_table WHERE id = ?', [$victimId]), 'The interrupted send must store the message exactly once.');
-        $this->assertNotNull($this->driverConnection->fetchOne('SELECT delivered_at FROM keepalive_queue_table WHERE id = ?', [$inFlightId]), 'The keepalive must have renewed the delivered_at lease.');
+        $this->assertSame($size, (int) $this->driverConnection->fetchOne('SELECT COUNT(*) FROM keepalive_queue_table WHERE delivered_at IS NOT NULL'));
         $this->assertFalse($this->driverConnection->isTransactionActive(), 'The transport connection must come out of the interrupted send with a clean transaction state.');
+    }
+
+    public static function provideKeepaliveSizes(): iterable
+    {
+        yield 'single' => [1];
+        yield 'batch' => [2];
     }
 
     private function createAlarmOnCommitMiddleware(\stdClass $alarm): Middleware

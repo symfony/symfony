@@ -45,6 +45,7 @@ use Symfony\Component\Messenger\Stamp\ReceivedStamp;
 use Symfony\Component\Messenger\Stamp\TransportMessageIdStamp;
 use Symfony\Component\Messenger\Transport\CloseableTransportInterface;
 use Symfony\Component\Messenger\Transport\Receiver\BatchAcknowledgingReceiverInterface;
+use Symfony\Component\Messenger\Transport\Receiver\BatchKeepaliveReceiverInterface;
 use Symfony\Component\Messenger\Transport\Receiver\ConnectionKeepaliveReceiverInterface;
 use Symfony\Component\Messenger\Transport\Receiver\KeepaliveReceiverInterface;
 use Symfony\Component\Messenger\Transport\Receiver\QueueReceiverInterface;
@@ -592,27 +593,25 @@ class Worker
 
     public function keepalive(?int $seconds): void
     {
-        foreach ($this->keepalives as $message) {
-            [$transportName, $envelope] = $this->keepalives[$message];
+        $byTransport = [];
+        foreach ($this->keepalives as $receipt) {
+            [$transportName, $envelope] = $this->keepalives[$receipt];
+            $byTransport[$transportName][] = $envelope;
+        }
+
+        foreach ($byTransport as $transportName => $envelopes) {
             $receiver = $this->receivers[$transportName];
 
             if (!$receiver instanceof KeepaliveReceiverInterface) {
                 throw new RuntimeException(\sprintf('Receiver for "%s" does not implement "%s".', $transportName, KeepaliveReceiverInterface::class));
             }
 
-            $context = [
-                'transport' => $transportName,
-                'message_id' => $envelope->last(TransportMessageIdStamp::class)?->getId(),
-            ];
-            $this->logger?->info('Sending keepalive request.', $context);
-
-            try {
-                $receiver->keepalive($envelope, $seconds);
-            } catch (\Throwable $e) {
-                // the alarm is raised at any point of the program, so an error thrown from here
-                // surfaces wherever the worker happened to be: it stops the worker, or it is read
-                // as a failure of the message that was being handled at that moment
-                $this->logger?->warning('Keepalive request failed: {error}', $context + ['error' => $e->getMessage(), 'exception' => $e]);
+            if ($receiver instanceof BatchKeepaliveReceiverInterface) {
+                $this->sendKeepalive($transportName, $receiver, $envelopes, $seconds);
+            } else {
+                foreach ($envelopes as $envelope) {
+                    $this->sendKeepalive($transportName, $receiver, [$envelope], $seconds);
+                }
             }
         }
     }
@@ -620,6 +619,31 @@ class Worker
     public function getMetadata(): WorkerMetadata
     {
         return $this->metadata;
+    }
+
+    /**
+     * @param non-empty-list<Envelope> $envelopes
+     */
+    private function sendKeepalive(string $transportName, KeepaliveReceiverInterface $receiver, array $envelopes, ?int $seconds): void
+    {
+        $batch = 1 < \count($envelopes) && $receiver instanceof BatchKeepaliveReceiverInterface;
+        $context = $batch
+            ? ['transport' => $transportName, 'count' => \count($envelopes)]
+            : ['transport' => $transportName, 'message_id' => $envelopes[0]->last(TransportMessageIdStamp::class)?->getId()];
+        $this->logger?->info('Sending keepalive request.', $context);
+
+        try {
+            if ($batch) {
+                $receiver->keepaliveBatch($envelopes, $seconds);
+            } else {
+                $receiver->keepalive($envelopes[0], $seconds);
+            }
+        } catch (\Throwable $e) {
+            // the alarm is raised at any point of the program, so an error thrown from here
+            // surfaces wherever the worker happened to be: it stops the worker, or it is read
+            // as a failure of the message that was being handled at that moment
+            $this->logger?->warning('Keepalive request failed: {error}', $context + ['error' => $e->getMessage(), 'exception' => $e]);
+        }
     }
 
     private function now(): float

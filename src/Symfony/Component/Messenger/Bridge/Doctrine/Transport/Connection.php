@@ -393,10 +393,7 @@ class Connection implements ResetInterface
 
     public function keepalive(string $id, ?int $seconds = null): void
     {
-        // Check if the redeliver timeout is smaller than the keepalive interval
-        if (null !== $seconds && $this->configuration['redeliver_timeout'] < $seconds) {
-            throw new TransportException(\sprintf('Doctrine redeliver_timeout (%ds) cannot be smaller than the keepalive interval (%ds).', $this->configuration['redeliver_timeout'], $seconds));
-        }
+        $this->checkKeepaliveInterval($seconds);
 
         // No transaction here: the keepalive runs from a SIGALRM handler that can interrupt the
         // connection between the driver call and the nesting-level update, where beginTransaction()
@@ -426,6 +423,52 @@ class Connection implements ResetInterface
 
         if (null !== $deliveredAt && 0 < $updated) {
             $this->deliveredAt[$id] = $now;
+        }
+    }
+
+    /**
+     * @param list<string> $ids
+     */
+    public function keepaliveBatch(array $ids, ?int $seconds = null): void
+    {
+        $this->checkKeepaliveInterval($seconds);
+
+        try {
+            $postgres = $this->driverConnection->getDatabasePlatform() instanceof PostgreSQLPlatform;
+            if ($postgres && $this->driverConnection instanceof PrimaryReadReplicaConnection) {
+                $this->driverConnection->ensureConnectedToPrimary();
+            }
+        } catch (\Throwable $e) {
+            throw new TransportException($e->getMessage(), 0, $e);
+        }
+
+        // A failed request should not prevent the worker from renewing the remaining deliveries.
+        $failure = null;
+        foreach ($postgres ? array_chunk($ids, self::MAX_BATCH_ROWS) : [$ids] as $batch) {
+            if ($postgres) {
+                try {
+                    $this->keepalivePostgreSqlBatch($batch);
+                    continue;
+                } catch (\Throwable $e) {
+                    $failure ??= $e;
+                    // A failed UPDATE rolls back the whole batch. Give the other deliveries a chance to renew.
+                    if (1 === \count($batch) || !$e instanceof DBALException || $this->driverConnection->isTransactionActive()) {
+                        continue;
+                    }
+                }
+            }
+
+            foreach ($batch as $id) {
+                try {
+                    $this->keepalive($id, $seconds);
+                } catch (\Throwable $e) {
+                    $failure ??= $e;
+                }
+            }
+        }
+
+        if ($failure) {
+            throw $failure instanceof TransportException ? $failure : new TransportException($failure->getMessage(), 0, $failure);
         }
     }
 
@@ -804,6 +847,49 @@ class Connection implements ResetInterface
         $this->setupMissingTable();
 
         return $this->driverConnection->executeQuery($sql, $parameters, $types);
+    }
+
+    private function checkKeepaliveInterval(?int $seconds): void
+    {
+        if (null !== $seconds && $this->configuration['redeliver_timeout'] < $seconds) {
+            throw new TransportException(\sprintf('Doctrine redeliver_timeout (%ds) cannot be smaller than the keepalive interval (%ds).', $this->configuration['redeliver_timeout'], $seconds));
+        }
+    }
+
+    /**
+     * @param non-empty-list<string> $ids
+     */
+    private function keepalivePostgreSqlBatch(array $ids): void
+    {
+        // Messages fetched or renewed together share the same delivered_at.
+        $groups = [];
+        foreach ($ids as $id) {
+            $groups[isset($this->deliveredAt[$id]) ? spl_object_id($this->deliveredAt[$id]) : 0][] = $id;
+        }
+
+        $now = \DateTimeImmutable::createFromTimestamp(microtime(true));
+        $parameters = [$now];
+        $types = [Types::DATETIME_IMMUTABLE];
+        $conditions = [];
+        foreach ($groups as $group) {
+            $parameters[] = $group;
+            $types[] = ArrayParameterType::STRING;
+            if (isset($this->deliveredAt[$group[0]])) {
+                $conditions[] = '(id IN (?) AND delivered_at = ?)';
+                $parameters[] = $this->deliveredAt[$group[0]];
+                $types[] = Types::DATETIME_IMMUTABLE;
+            } else {
+                $conditions[] = 'id IN (?)';
+            }
+        }
+
+        // A late keepalive can match only part of the batch. Remember the new timestamp only for the rows we renewed.
+        $sql = 'UPDATE '.$this->configuration['table_name'].' SET delivered_at = ? WHERE '.implode(' OR ', $conditions).' RETURNING id';
+        foreach ($this->executeQuery($sql, $parameters, $types)->fetchFirstColumn() as $id) {
+            if (isset($this->deliveredAt[$id])) {
+                $this->deliveredAt[$id] = $now;
+            }
+        }
     }
 
     protected function executeStatement(string $sql, array $parameters = [], array $types = []): int|string

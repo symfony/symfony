@@ -110,7 +110,7 @@ class EnumNode extends ScalarNode
     {
         $value = parent::finalizeValue($value);
 
-        if (null === $value && $this->enumFqcn) {
+        if (null === $value && ($this->enumFqcn || ($this->hasDefaultValue() && null === $this->getDefaultValue()))) {
             return null;
         }
 

@@ -22,6 +22,10 @@ use Symfony\Component\Form\Extension\Core\Type\PercentType;
 use Symfony\Component\Form\Extension\Core\Type\SubmitType;
 use Symfony\Component\Form\Extension\Core\Type\TextType;
 use Symfony\Component\Form\Extension\Csrf\CsrfExtension;
+use Symfony\Component\Form\Flow\DataStorage\InMemoryDataStorage;
+use Symfony\Component\Form\Flow\Type\FormFlowType;
+use Symfony\Component\Form\Flow\Type\NavigatorFlowType;
+use Symfony\Component\Form\Flow\Type\NextFlowType;
 use Symfony\Component\Form\FormError;
 use Symfony\Component\Form\FormExtensionInterface;
 use Symfony\Component\Form\FormView;
@@ -2959,5 +2963,64 @@ abstract class AbstractLayoutTestCase extends FormLayoutTestCase
     ]
     [count(./input)=2]'
         );
+    }
+
+    #[TestWith(['address', 'next'])]
+    #[TestWith(['summary', 'finish'])]
+    public function testFlowNavigatorStartsWithAHiddenCopyOfTheButtonThatMovesForward(string $currentStep, string $button)
+    {
+        $html = $this->renderWidget($this->createFlowNavigatorView($currentStep));
+
+        $this->assertMatchesXpath($html, '/button[1][@type="submit"][@name="flow[navigator]['.$button.']"][@hidden="hidden"][not(@id)][.=""]/following-sibling::*//button[@name="flow[navigator][previous]"]');
+        $this->assertMatchesXpath($html, '//button[not(@hidden)]', 2);
+    }
+
+    public function testFlowNavigatorHasNoHiddenButtonWhenTheFirstButtonMovesForward()
+    {
+        $html = $this->renderWidget($this->createFlowNavigatorView('account'));
+
+        $this->assertMatchesXpath($html, '//button', 1);
+        $this->assertMatchesXpath($html, '//button[@name="flow[navigator][next]"][not(@hidden)]');
+    }
+
+    public function testFlowNavigatorHasNoHiddenButtonWhenTheButtonThatMovesForwardIsAlreadyRendered()
+    {
+        $view = $this->createFlowNavigatorView('address');
+        $this->renderWidget($view['next']);
+
+        $html = $this->renderWidget($view);
+
+        $this->assertMatchesXpath($html, '//button', 1);
+        $this->assertMatchesXpath($html, '//button[@name="flow[navigator][previous]"][not(@hidden)]');
+    }
+
+    public function testHiddenCopyOfAFlowButtonSubmitsTheFormLikeThisButton()
+    {
+        $html = $this->renderWidget($this->createFlowNavigatorView('address', [
+            'disabled' => true,
+            'validate' => false,
+            'attr' => ['class' => 'my&class', 'data-action' => 'confirm'],
+        ]));
+
+        $this->assertMatchesXpath($html, '/button[@hidden][@disabled="disabled"][@formnovalidate="formnovalidate"][@data-action="confirm"][not(@class)]');
+    }
+
+    private function createFlowNavigatorView(string $currentStep, array $nextOptions = []): FormView
+    {
+        if (!class_exists(NavigatorFlowType::class)) {
+            $this->markTestSkipped('This test requires symfony/form 7.4 or higher.');
+        }
+
+        $builder = $this->factory->createNamedBuilder('flow', FormFlowType::class, ['step' => $currentStep], [
+            'data_storage' => new InMemoryDataStorage('flow'),
+            'step_property_path' => '[step]',
+        ]);
+        foreach (['account', 'address', 'summary'] as $step) {
+            $builder->addStep($step, TextType::class);
+        }
+        $builder->add('navigator', NavigatorFlowType::class);
+        $builder->get('navigator')->add('next', NextFlowType::class, $nextOptions);
+
+        return $builder->getForm()->getStepForm()->createView()['navigator'];
     }
 }

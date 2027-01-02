@@ -23,6 +23,7 @@ use Symfony\Component\HttpKernel\HttpKernelInterface;
 use Symfony\Component\HttpKernel\KernelEvents;
 use Symfony\Component\Security\Core\Authentication\AuthenticationTrustResolverInterface;
 use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInterface;
+use Symfony\Component\Security\Core\Authentication\Token\SwitchUserToken;
 use Symfony\Component\Security\Core\Authorization\Voter\VoterInterface;
 use Symfony\Component\Security\Core\Exception\AccessDeniedException;
 use Symfony\Component\Security\Core\Exception\AccountStatusException;
@@ -148,7 +149,8 @@ class ExceptionListener
             ?? ($this->authenticationEntryPoint instanceof ReAuthenticationEntryPointInterface ? $this->authenticationEntryPoint : null);
 
         // a remembered user is known too, so a re-authentication is enough when a vote asks for one
-        if (null !== $token && ($isFullFledged || $this->authenticationTrustResolver->isRememberMe($token)) && null !== $reAuthenticationEntryPoint && null !== $attribute = self::getReAuthenticationAttribute($exception)) {
+        // an impersonator cannot prove the credentials of the impersonated user, and logging in again ends the impersonation
+        if (null !== $token && !$token instanceof SwitchUserToken && ($isFullFledged || $this->authenticationTrustResolver->isRememberMe($token)) && null !== $reAuthenticationEntryPoint && null !== $attribute = self::getReAuthenticationAttribute($exception)) {
             $this->logger?->debug('Starting a re-authentication for "{attribute}".', ['attribute' => $attribute, 'entry_point' => $reAuthenticationEntryPoint]);
 
             if (!$this->stateless) {

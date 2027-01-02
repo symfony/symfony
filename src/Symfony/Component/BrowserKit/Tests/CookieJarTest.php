@@ -220,6 +220,152 @@ class CookieJarTest extends TestCase
         $this->assertSame([], $cookieJar->allValues('https://example.com/'));
     }
 
+    #[DataProvider('provideRejectedCookies')]
+    public function testUpdateFromSetCookieRejectsInvalidSecurityAttributes(string $header, string $uri)
+    {
+        $cookieJar = new CookieJar();
+        $cookieJar->updateFromSetCookie([$header], $uri);
+
+        $this->assertSame([], $cookieJar->all());
+    }
+
+    public static function provideRejectedCookies(): iterable
+    {
+        yield ['sid=value; Secure', 'http://example.com/'];
+        yield ['sid=value; SameSite=None', 'https://example.com/'];
+        yield ['sid=value; SameSite=nOnE', 'https://example.com/'];
+        yield ['sid=value; SameSite=unknown; SameSite=None', 'https://example.com/'];
+        yield ['__Secure-sid=value', 'https://example.com/'];
+        yield ['__sEcUrE-sid=value', 'https://example.com/'];
+        yield ['__Host-sid=value; Secure', 'https://example.com/'];
+        yield ['__Host-sid=value; Secure; Path=/login', 'https://example.com/'];
+        yield ['__Host-sid=value; Secure; Path=//', 'https://example.com/'];
+        yield ['__Host-sid=value; Secure; Domain=example.com; Path=/', 'https://example.com/'];
+        yield ['__hOsT-sid=value; Path=/', 'https://example.com/'];
+        yield ['__Http-sid=value; Secure', 'https://example.com/'];
+        yield ['__hTtP-sid=value; HttpOnly', 'https://example.com/'];
+        yield ['__Host-Http-sid=value; Secure; Path=/', 'https://example.com/'];
+        yield ['__Host-Http-sid=value; Secure; HttpOnly', 'https://example.com/'];
+        yield ['__Host-Http-sid=value; Secure; HttpOnly; Domain=example.com; Path=/', 'https://example.com/'];
+        yield ['=__Secure-sid=value', 'https://example.com/'];
+        yield ['=__hOsT-sid=value; Secure; Path=/', 'https://example.com/'];
+        yield ['=__Http-sid=value; Secure; HttpOnly', 'https://example.com/'];
+        yield ['=__Host-Http-sid=value; Secure; HttpOnly; Path=/', 'https://example.com/'];
+    }
+
+    public function testUpdateFromSetCookieAcceptsValidSecurityAttributes()
+    {
+        $cookieJar = new CookieJar();
+        $cookieJar->updateFromSetCookie([
+            'sid=value; Secure; SameSite=None',
+            'default=value; SameSite=None; SameSite=unknown',
+            '__Secure-sid=value; Secure',
+            '__Host-sid=value; Secure; Path=/',
+            '__Http-sid=value; Secure; HttpOnly',
+            '__Host-Http-sid=value; Secure; HttpOnly; Path=/',
+        ], 'https://example.com/');
+
+        $this->assertCount(6, $cookieJar->all());
+    }
+
+    #[DataProvider('provideSecureCookieOverwrites')]
+    public function testUpdateFromSetCookieProtectsSecureCookies(string $header, string $uri, bool $accepted)
+    {
+        $cookieJar = new CookieJar();
+        $cookieJar->updateFromSetCookie(['sid=secure; Secure; Domain=example.com; Path=/login'], 'https://example.com/login');
+        $cookieJar->updateFromSetCookie([$header], $uri);
+
+        $this->assertSame($accepted ? 'replacement' : 'secure', $cookieJar->get('sid', '/login', 'example.com')->getValue());
+    }
+
+    public static function provideSecureCookieOverwrites(): iterable
+    {
+        yield ['sid=replacement; Domain=example.com; Path=/login', 'http://example.com/login', false];
+        yield ['sid=replacement; Domain=example.com; Path=/login; Max-Age=0', 'http://example.com/login', false];
+        yield ['sid=replacement; Domain=example.com; Path=/login', 'https://example.com/login', true];
+    }
+
+    public function testUpdateFromSetCookieProtectsSecureCookiesAcrossDomainsAndPaths()
+    {
+        $cookieJar = new CookieJar();
+        $cookieJar->updateFromSetCookie(['sid=secure; Secure; Domain=example.com; Path=/login'], 'https://www.example.com/');
+        $cookieJar->updateFromSetCookie(['sid=replacement; Path=/login/en'], 'http://www.example.com/');
+
+        $this->assertCount(1, $cookieJar->all());
+
+        $cookieJar->updateFromSetCookie(['sid=root; Path=/'], 'http://www.example.com/');
+        $cookieJar->updateFromSetCookie(['sid=other; Path=/other'], 'http://www.example.com/');
+
+        $this->assertCount(3, $cookieJar->all());
+    }
+
+    public function testUpdateFromSetCookieProtectsSecureHostOnlyCookiesFromParentDomainCookies()
+    {
+        $cookieJar = new CookieJar();
+        $cookieJar->updateFromSetCookie(['sid=secure; Secure'], 'https://www.example.com/');
+        $cookieJar->updateFromSetCookie(['sid=replacement; Domain=example.com'], 'http://www.example.com/');
+
+        $this->assertCount(1, $cookieJar->all());
+        $this->assertSame([], $cookieJar->allValues('http://www.example.com/'));
+    }
+
+    public function testUpdateFromSetCookieCanReplaceExpiredSecureCookies()
+    {
+        $cookieJar = new CookieJar();
+        $cookieJar->updateFromSetCookie(['sid=secure; Secure; Max-Age=0'], 'https://example.com/');
+        $cookieJar->updateFromSetCookie(['sid=replacement'], 'http://example.com/');
+
+        $this->assertSame('replacement', $cookieJar->get('sid')->getValue());
+    }
+
+    #[DataProvider('provideTrustworthyUris')]
+    public function testSecureCookiesAreReceivedAndSentOnTrustworthyUris(string $uri)
+    {
+        $cookieJar = new CookieJar();
+        $cookieJar->set(new Cookie('manual', 'value', null, '/', '', true));
+        $cookieJar->updateFromSetCookie(['sid=value; Secure', '__Host-sid=value; Secure; Path=/'], $uri);
+
+        $this->assertSame(['manual' => 'value', 'sid' => 'value', '__Host-sid' => 'value'], $cookieJar->allValues($uri));
+
+        $cookieJar->updateFromSetCookie(['sid=replacement'], $uri);
+
+        $this->assertSame('replacement', $cookieJar->allValues($uri)['sid']);
+    }
+
+    public static function provideTrustworthyUris(): iterable
+    {
+        yield ['HTTPS://example.com/'];
+        yield ['http://localhost/'];
+        yield ['http://localhost:8000/'];
+        yield ['http://LocalHost./'];
+        yield ['http://app.localhost/'];
+        yield ['http://127.0.0.1/'];
+        yield ['http://127.1.2.3/'];
+        yield ['http://[::1]/'];
+        yield ['http://[0:0:0:0:0:0:0:1]/'];
+    }
+
+    #[DataProvider('provideUntrustworthyUris')]
+    public function testSecureCookiesAreNeitherReceivedNorSentOnUntrustworthyUris(string $uri)
+    {
+        $cookieJar = new CookieJar();
+        $cookieJar->set(new Cookie('manual', 'value', null, '/', '', true));
+        $cookieJar->updateFromSetCookie(['sid=value; Secure', '__Host-sid=value; Secure; Path=/'], $uri);
+
+        $this->assertCount(1, $cookieJar->all());
+        $this->assertSame([], $cookieJar->allValues($uri));
+    }
+
+    public static function provideUntrustworthyUris(): iterable
+    {
+        yield ['http://localhost.example.com/'];
+        yield ['http://notlocalhost/'];
+        yield ['http://127.0.0.1.example.com/'];
+        yield ['http://128.0.0.1/'];
+        yield ['http://[::2]/'];
+        yield ['http://[::ffff:127.0.0.1]/'];
+    }
+
     public function testUpdateFromSetCookieIgnoresAnEmptyDomainAttribute()
     {
         $cookieJar = new CookieJar();

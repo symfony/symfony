@@ -100,4 +100,14 @@ final class SevenIoTransportTest extends TransportTestCase
 
         $this->assertSame('1234567890', $sentMessage->getMessageId());
     }
+
+    public function testSendWithErrorResponseThatIsNotJson()
+    {
+        $transport = self::createTransport(new MockHttpClient(new MockResponse('<h1>Bad gateway</h1>', ['http_code' => 502])));
+
+        $this->expectException(TransportException::class);
+        $this->expectExceptionMessage('Unable to send the SMS: "<h1>Bad gateway</h1>" (502).');
+
+        $transport->send(new SmsMessage('0611223344', 'Hello!'));
+    }
 }

@@ -10,6 +10,7 @@ CHANGELOG
  * Add the `$version` argument to `#[IsSignatureValid]` and the `$expressionLanguage` argument to `IsSignatureValidAttributeListener` to check the version that was passed to `UriSigner::sign()`
  * Deprecate setting the `debug.error_handler.throw_at` parameter to a bit field that throws only some PHP errors
  * Collect the file and line of the controller class in `RequestDataCollector` when the controller method is defined in a parent class or a trait
+ * Allow the `$key` of `#[RateLimit]` to evaluate to an integer or a `Stringable` object
 
 8.2
 ---

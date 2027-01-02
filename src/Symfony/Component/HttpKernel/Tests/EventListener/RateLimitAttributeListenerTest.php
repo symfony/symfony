@@ -417,7 +417,7 @@ class RateLimitAttributeListenerTest extends TestCase
         $locator = $this->createStub(ServiceProviderInterface::class);
         $locator->method('has')->willReturnCallback(static fn (string $id): bool => isset($factories[$id]));
         $locator->method('get')->willReturnCallback(static fn (string $id): RateLimiterFactory => $factories[$id]);
-        $locator->method('getProvidedServices')->willReturn(array_map(static fn (): string => RateLimiterFactoryInterface::class, $factories));
+        $locator->method('getProvidedServices')->willReturn(\array_map(static fn (): string => RateLimiterFactoryInterface::class, $factories));
 
         $dispatcher = new EventDispatcher();
         $dispatcher->addSubscriber(new ControllerAttributesListener([
@@ -792,24 +792,47 @@ class RateLimitAttributeListenerTest extends TestCase
         $this->assertSame('5.6.7.8', $usedKey);
     }
 
-    public function testNonStringKeyThrows()
+    public function testIntegerKey()
+    {
+        $listener = $this->makeListenerCapturingKey($usedKey);
+        $listener->onKernelControllerAttribute($this->makeEvent(new RateLimit('api', key: static fn () => 42), Request::create('/')));
+
+        $this->assertSame('42', $usedKey);
+    }
+
+    public function testStringableKey()
+    {
+        $key = new class implements \Stringable {
+            public function __toString(): string
+            {
+                return 'user-42';
+            }
+        };
+
+        $listener = $this->makeListenerCapturingKey($usedKey);
+        $listener->onKernelControllerAttribute($this->makeEvent(new RateLimit('api', key: static fn () => $key), Request::create('/')));
+
+        $this->assertSame('user-42', $usedKey);
+    }
+
+    public function testInvalidKeyThrows()
     {
         $this->expectException(\TypeError::class);
-        $this->expectExceptionMessage('must evaluate to a string, "int" given');
+        $this->expectExceptionMessage('must evaluate to a string, an integer or a "Stringable" object, "null" given');
 
         $this->makeListener()->onKernelControllerAttribute($this->makeEvent(
-            new RateLimit('api', key: static fn () => 42),
+            new RateLimit('api', key: static fn () => null),
             Request::create('/'),
         ));
     }
 
-    public function testNonStringKeyErrorNamesTheExtendingAttribute()
+    public function testInvalidKeyErrorNamesTheExtendingAttribute()
     {
         $this->expectException(\TypeError::class);
-        $this->expectExceptionMessageIs('The value of the "$key" option of the "Symfony\\Component\\HttpKernel\\Tests\\EventListener\\RateLimitExposingHeaders" attribute must evaluate to a string, "int" given.');
+        $this->expectExceptionMessageIs('The value of the "$key" option of the "Symfony\\Component\\HttpKernel\\Tests\\EventListener\\RateLimitExposingHeaders" attribute must evaluate to a string, an integer or a "Stringable" object, "float" given.');
 
         $this->makeListener()->onKernelControllerAttribute($this->makeEvent(
-            new RateLimitExposingHeaders('api', static fn () => 42),
+            new RateLimitExposingHeaders('api', static fn () => 4.2),
             Request::create('/'),
         ));
     }

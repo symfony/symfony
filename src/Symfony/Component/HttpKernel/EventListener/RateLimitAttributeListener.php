@@ -105,8 +105,10 @@ final class RateLimitAttributeListener implements EventSubscriberInterface
             $key = $ip.'~'.$path;
         } elseif (\is_string($key = $attribute->key) && str_contains($key, '{')) {
             $key = KeyPlaceholderResolver::resolve($key, $event);
-        } elseif (!\is_string($key = $event->evaluate($key))) {
-            throw new \TypeError(\sprintf('The value of the "$key" option of the "%s" attribute must evaluate to a string, "%s" given.', $attribute::class, get_debug_type($key)));
+        } elseif (\is_string($key = $event->evaluate($key)) || \is_int($key) || $key instanceof \Stringable) {
+            $key = (string) $key;
+        } else {
+            throw new \TypeError(\sprintf('The value of the "$key" option of the "%s" attribute must evaluate to a string, an integer or a "Stringable" object, "%s" given.', $attribute::class, get_debug_type($key)));
         }
 
         $rateLimit = $this->limiters->get($attribute->limiter)->create($key)->consume($attribute->tokens);

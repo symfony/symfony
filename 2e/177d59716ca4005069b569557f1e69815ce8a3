@@ -1,0 +1,7 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2027-01-02T11:31:42Z
+
+Nice one! I applied it to single messages too. That's how most workers run, and the gain is bigger there. Fetching and acknowledging one message takes 6.1 ms instead of 8.6 ms on my machine.
+
+I also renamed the method to `getFromPostgreSql()`, because a fix for SQLite adds `getFromSqlite()` at the same place.

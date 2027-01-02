@@ -20,6 +20,7 @@ CHANGELOG
  * Add `--group-by=exception` to `messenger:failed:show --stats` to count messages by their last exception class
  * Add `OnBehalfOfStamp`, `OnBehalfOfMiddleware` and the `on_behalf_of_stamp` option to attribute messages to the user who caused them to be dispatched
  * Add `HandledEnvelopeProviderInterface`, implemented by `FlowContextMiddleware`, to read the envelope of the message being handled
+ * Add the `messenger:handle` command to handle a message immediately using a message bus
 
 8.2
 ---

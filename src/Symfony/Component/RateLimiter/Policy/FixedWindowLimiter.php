@@ -52,13 +52,14 @@ final class FixedWindowLimiter implements LimiterInterface
             throw new \InvalidArgumentException(\sprintf('Cannot set the limit of "%s" to 0, as that would never accept any hit.', __CLASS__));
         }
 
-        if (null !== $anchorAt && 0 === $interval->y && 0 === $interval->m) {
-            throw new \InvalidArgumentException(\sprintf('The "anchorAt" option of "%s" requires an interval of at least one month.', __CLASS__));
-        }
-
         $this->intervalInSeconds = TimeUtil::dateIntervalToSeconds($interval);
         if ($this->intervalInSeconds < 1) {
             throw new InvalidIntervalException(\sprintf('The interval must be positive integer, "%d" given.', $this->intervalInSeconds));
+        }
+
+        // the shortest month has 28 days
+        if (null !== $anchorAt && $this->intervalInSeconds < 28 * 86400) {
+            throw new \InvalidArgumentException(\sprintf('The "anchorAt" option of "%s" requires an interval of at least one month.', __CLASS__));
         }
 
         $this->storage = $storage;

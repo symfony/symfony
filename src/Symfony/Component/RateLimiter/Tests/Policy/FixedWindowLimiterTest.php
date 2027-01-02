@@ -13,6 +13,7 @@ namespace Symfony\Component\RateLimiter\Tests\Policy;
 
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Symfony\Bridge\PhpUnit\ClockMock;
 use Symfony\Component\RateLimiter\Exception\InvalidIntervalException;
@@ -532,6 +533,7 @@ class FixedWindowLimiterTest extends TestCase
         yield 'months' => ['2026-01-01 UTC', 'P1M', ['2026-02-01', '2026-03-01', '2026-04-01']];
         yield 'daylight saving' => ['2026-03-05 America/New_York', 'P1M', ['2026-04-05', '2026-05-05', '2026-06-05']];
         yield 'years' => ['2024-01-01 UTC', 'P1Y', ['2025-01-01', '2026-01-01', '2027-01-01']];
+        yield 'days' => ['2026-01-10 UTC', 'P30D', ['2026-02-09', '2026-03-11', '2026-04-10']];
         yield 'compound interval' => ['2026-01-01 UTC', 'P1M1D', ['2026-02-02', '2026-03-03', '2026-04-04']];
         yield 'month end' => ['2024-01-31 UTC', 'P1M', ['2024-03-02', '2024-04-02', '2024-05-02']];
     }
@@ -727,12 +729,14 @@ class FixedWindowLimiterTest extends TestCase
         $this->assertSame($expected->getTimestamp(), $rateLimit->getRetryAfter()->getTimestamp());
     }
 
-    public function testCalendarAnchorRejectsSubMonthInterval()
+    #[TestWith(['PT1M'])]
+    #[TestWith(['P27D'])]
+    public function testCalendarAnchorRejectsSubMonthInterval(string $interval)
     {
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage('The "anchorAt" option');
 
-        new FixedWindowLimiter('cal', 1, new \DateInterval('PT1M'), $this->storage, null, new \DateTimeImmutable('2024-01-01'));
+        new FixedWindowLimiter('cal', 1, new \DateInterval($interval), $this->storage, null, new \DateTimeImmutable('2024-01-01'));
     }
 
     public function testCalendarAnchorRespectsTimezone()

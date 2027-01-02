@@ -614,6 +614,31 @@ class ContextListenerTest extends TestCase
         $this->assertNull($tokenStorage->getToken());
     }
 
+    #[TestWith([['ROLE_ADMIN', 'ROLE_USER'], ['ROLE_USER'], true])]
+    #[TestWith([['ROLE_ADMIN', 'ROLE_USER'], ['ROLE_USER', 'ROLE_USER'], true])]
+    #[TestWith([['ROLE_USER', 'ROLE_USER'], ['ROLE_ADMIN', 'ROLE_USER'], true])]
+    #[TestWith([['ROLE_ADMIN', 'ROLE_USER'], ['ROLE_USER', 'ROLE_ADMIN'], false])]
+    #[TestWith([['ROLE_USER'], ['ROLE_USER', 'ROLE_USER'], false])]
+    public function testTokenIsDeauthenticatedWhenTheRolesChanged(array $tokenRoles, array $refreshedRoles, bool $deauthenticated)
+    {
+        $userProvider = $this->createStub(UserProviderInterface::class);
+        $userProvider->method('supportsClass')->willReturn(true);
+        $userProvider->method('refreshUser')->willReturn(new CustomUser('user', $refreshedRoles, 'pass', false));
+
+        $session = new Session(new MockArraySessionStorage());
+        $session->set('_security_context_key', serialize(new UsernamePasswordToken(new CustomUser('user', $tokenRoles, 'pass', false), 'context_key', $tokenRoles)));
+
+        $request = new Request();
+        $request->setSession($session);
+        $request->cookies->set('MOCKSESSID', true);
+
+        $tokenStorage = new TokenStorage();
+        $listener = new ContextListener($tokenStorage, [$userProvider], 'context_key');
+        $listener->authenticate(new RequestEvent($this->createStub(HttpKernelInterface::class), $request, HttpKernelInterface::MAIN_REQUEST));
+
+        $this->assertSame($deauthenticated, null === $tokenStorage->getToken());
+    }
+
     public function testTokenIsNotStoredInANewSessionWhenTheSessionWasDestroyedAfterBeingSaved()
     {
         $storage = new StrictModeMockArraySessionStorage();

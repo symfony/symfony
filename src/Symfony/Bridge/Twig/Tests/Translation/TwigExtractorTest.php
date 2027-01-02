@@ -21,6 +21,7 @@ use Symfony\Component\Translation\IdentityTranslator;
 use Symfony\Component\Translation\MessageCatalogue;
 use Twig\Environment;
 use Twig\Loader\ArrayLoader;
+use Twig\TwigFunction;
 
 class TwigExtractorTest extends TestCase
 {
@@ -36,6 +37,7 @@ class TwigExtractorTest extends TestCase
             'autoescape' => false,
         ]);
         $twig->addExtension(new TranslationExtension(new IdentityTranslator()));
+        $twig->addFunction(new TwigFunction('foo'));
 
         $extractor = new TwigExtractor($twig);
         $extractor->setPrefix('prefix');
@@ -96,6 +98,26 @@ class TwigExtractorTest extends TestCase
             // if it has a variable or other expression, we cannot extract it
             ['{% set foo = "new" %} {{ ("new " ~ foo ~ "key") | trans() }}', []],
             ['{{ ("foo " ~ "new"|trans ~ "key") | trans() }}', ['new' => 'messages']],
+
+            // conditional expressions
+            ['{{ (foo ? "new key" : "another key") | trans }}', ['new key' => 'messages', 'another key' => 'messages']],
+            ['{{ (foo ? "new key" : bar ? "another key" : "third key") | trans({}, "domain") }}', ['new key' => 'domain', 'another key' => 'domain', 'third key' => 'domain']],
+            ['{{ (foo ?: "new key") | trans }}', ['new key' => 'messages']],
+            ['{{ (foo ?? "new key") | trans }}', ['new key' => 'messages']],
+            ['{{ (foo.bar ?? "new key") | trans }}', ['new key' => 'messages']],
+            ['{{ foo | default("new key") | trans }}', ['new key' => 'messages']],
+            ['{{ foo.bar | default("new key") | trans }}', ['new key' => 'messages']],
+            ['{{ foo() | default(default="new key") | trans }}', ['new key' => 'messages']],
+            ['{{ ("new " ~ (foo ? "key" : "message")) | trans }}', ['new key' => 'messages', 'new message' => 'messages']],
+            ['{{ t(foo ? "new key" : "another key", {}, "domain") | trans }}', ['new key' => 'domain', 'another key' => 'domain']],
+            ['{% trans_default_domain "domain" %}{{ (foo ? "new key" : "another key") | trans_html({}) }}', ['new key' => 'domain', 'another key' => 'domain']],
+            // the branches that cannot be known or that are empty are skipped
+            ['{{ (foo ? "new key" : bar) | trans }}', ['new key' => 'messages']],
+            ['{{ (foo ?? "") | trans }}', []],
+            ['{{ foo | default | trans }}', []],
+            ['{{ (foo ? bar : null) | trans }}', []],
+            // the messages are not extracted when there are too many combinations
+            ['{{ ("new key"'.str_repeat(' ~ (foo ? 1 : 2)', 20).') | trans }}', []],
 
             // trans_html filter
             ['{{ "new key" | trans_html({}) }}', ['new key' => 'messages']],
@@ -159,6 +181,10 @@ class TwigExtractorTest extends TestCase
         yield ['{{ form_label(form.name, null, {help: "new key"}) }}', []];
         yield ['{{ form_widget(form.name, {help: "new key"}) }}', []];
         yield ['{{ form_errors(form.name, {label: "new key", help: "another key"}) }}', []];
+        yield ['{{ form_label(form.name, foo ? "new key" : "another key") }}', ['messages' => ['new key' => 'new key', 'another key' => 'another key']]];
+        yield ['{{ form_label(form.name, foo ? "new key" : null, {label: "another key"}) }}', ['messages' => ['new key' => 'new key', 'another key' => 'another key']]];
+        yield ['{{ form_row(form.name, {label: foo ? "new key" : false, help: foo ?? "another key", translation_domain: "domain"}) }}', ['domain' => ['new key' => 'new key', 'another key' => 'another key']]];
+        yield ['{{ form_widget(form.save, {label: foo|default("new key")}) }}', ['messages' => ['new key' => 'new key']]];
     }
 
     #[DataProvider('resourcesWithSyntaxErrorsProvider')]

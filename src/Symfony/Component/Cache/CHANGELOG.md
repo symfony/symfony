@@ -14,6 +14,7 @@ CHANGELOG
  * Add argument `$key` to `MarshallerInterface::unmarshall()`
  * Add `SigningMarshaller` to sign values with HMAC-SHA256, bound to their key, and accept a list of keys to rotate them
  * Add the `cache.signing_secret` option to sign the values of `cache.default_marshaller`
+ * Make `EarlyExpirationHandler` require signed messages
 
 8.2
 ---

@@ -33,8 +33,10 @@ use Symfony\Component\DependencyInjection\Kernel\BundleInterface;
 use Symfony\Component\DependencyInjection\Kernel\KernelTrait;
 use Symfony\Component\DependencyInjection\Kernel\ServicesBundle;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
+use Symfony\Component\DependencyInjection\ParameterBag\ParameterBag;
 use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\HttpKernel\CacheClearer\Psr6CacheClearer;
+use Symfony\Component\Messenger\Attribute\AsMessageHandler;
 
 use function Symfony\Component\DependencyInjection\Loader\Configurator\service;
 
@@ -126,6 +128,16 @@ class CacheBundleTest extends TestCase
     public function testTheEarlyExpirationHandlerIsDroppedWhenNoPoolUsesIt()
     {
         $this->assertFalse($this->boot()->has('cache.early_expiration_handler'));
+    }
+
+    public function testTheEarlyExpirationHandlerRequiresSignedMessages()
+    {
+        $container = new ContainerBuilder(new ParameterBag(['kernel.project_dir' => __DIR__, 'kernel.container_class' => 'TestContainer', 'kernel.debug' => false]));
+        new CacheBundle()->getContainerExtension()->load([], $container);
+        $definition = $container->getDefinition('cache.early_expiration_handler');
+
+        $this->assertSame([['sign' => true]], $definition->getTag('messenger.message_handler'));
+        $this->assertTrue((new \ReflectionClass($definition->getClass()))->getAttributes(AsMessageHandler::class)[0]->newInstance()->sign);
     }
 
     #[RequiresPhpExtension('pdo_sqlite')]

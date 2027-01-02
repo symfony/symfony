@@ -47,6 +47,19 @@ Cache
  * Add argument `$key` to `MarshallerInterface::unmarshall()`.
    Adapters must pass the key that they gave to `marshall()` for the value, and decorators must forward it.
    When an adapter doesn't pass it, the values signed by `SigningMarshaller` are cache misses.
+ * `EarlyExpirationHandler` now requires signed messages.
+   If you route `EarlyExpirationMessage` to a transport, set the `sign` option of this transport to `true`.
+   Do it only when its queue contains no unsigned message, or route these messages to a new transport:
+
+   ```yaml
+   messenger:
+       transports:
+           async_signed:
+               dsn: '%env(MESSENGER_SIGNED_TRANSPORT_DSN)%'
+               sign: true
+       routing:
+           Symfony\Component\Cache\Messenger\EarlyExpirationMessage: async_signed
+   ```
 
 DependencyInjection
 -------------------

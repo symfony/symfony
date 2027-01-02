@@ -14,6 +14,7 @@ framework:
         transports:
             async:
                 dsn: 'in-memory://?serialize=true'
+                sign: true
         routing:
             Symfony\Component\Cache\Messenger\EarlyExpirationMessage: async
 

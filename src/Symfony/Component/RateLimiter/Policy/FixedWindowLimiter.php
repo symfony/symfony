@@ -37,8 +37,8 @@ final class FixedWindowLimiter implements LimiterInterface
      *                                          (e.g. a midnight anchor in "America/New_York" stays at local midnight
      *                                          across DST transitions). The anchor may sit in the past or in the future;
      *                                          the active period is normalized so it contains "now". $interval must be
-     *                                          at least one month when $anchorAt is set; sub-month intervals throw
-     *                                          \InvalidArgumentException.
+     *                                          made of days, weeks, months or years when $anchorAt is set; shorter
+     *                                          intervals throw \InvalidArgumentException.
      */
     public function __construct(
         string $id,
@@ -52,8 +52,8 @@ final class FixedWindowLimiter implements LimiterInterface
             throw new \InvalidArgumentException(\sprintf('Cannot set the limit of "%s" to 0, as that would never accept any hit.', __CLASS__));
         }
 
-        if (null !== $anchorAt && 0 === $interval->y && 0 === $interval->m) {
-            throw new \InvalidArgumentException(\sprintf('The "anchorAt" option of "%s" requires an interval of at least one month.', __CLASS__));
+        if (null !== $anchorAt && 0 === $interval->y && 0 === $interval->m && (0 === $interval->d || $interval->h || $interval->i || $interval->s || $interval->f)) {
+            throw new \InvalidArgumentException(\sprintf('The "anchorAt" option of "%s" requires an interval of days, weeks, months or years.', __CLASS__));
         }
 
         $this->intervalInSeconds = TimeUtil::dateIntervalToSeconds($interval);
@@ -174,6 +174,19 @@ final class FixedWindowLimiter implements LimiterInterface
      */
     private function computePeriod(\DateTimeImmutable $now): array
     {
+        if (0 === $this->interval->y && 0 === $this->interval->m) {
+            $period = (int) floor(($now->getTimestamp() - $this->anchorAt->getTimestamp()) / (86400 * $this->interval->d));
+
+            // the UTC offset can differ between the anchor and now, which moves the boundaries by some hours
+            $period += TimeUtil::addPeriodsOfDays($this->anchorAt, $this->interval, $period + 1) <= $now ? 1 : 0;
+            $period -= TimeUtil::addPeriodsOfDays($this->anchorAt, $this->interval, $period) > $now ? 1 : 0;
+
+            return [
+                TimeUtil::addPeriodsOfDays($this->anchorAt, $this->interval, $period),
+                TimeUtil::addPeriodsOfDays($this->anchorAt, $this->interval, $period + 1),
+            ];
+        }
+
         $periodStart = $this->anchorAt;
         $periodEnd = $periodStart->add($this->interval);
 

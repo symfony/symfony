@@ -24,4 +24,12 @@ final class TimeUtil
 
         return $now->add($interval)->getTimestamp() - $now->getTimestamp();
     }
+
+    /**
+     * Counts from the anchor, as adding the periods one by one would lose its time of day after a day where this time does not exist.
+     */
+    public static function addPeriodsOfDays(\DateTimeImmutable $anchor, \DateInterval $interval, int $periods): \DateTimeImmutable
+    {
+        return $anchor->modify(\sprintf('%+d days', $periods * $interval->d));
+    }
 }

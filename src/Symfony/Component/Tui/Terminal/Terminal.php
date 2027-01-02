@@ -41,6 +41,8 @@ final class Terminal implements TerminalInterface
     // How often the timer that keeps the event loop alive without STDIN fires, in seconds: the loop sleeps until then with usleep(), which takes at most about 71 minutes on PHP 8.6
     private const float KEEP_ALIVE_INTERVAL = 60.0;
 
+    private static ?ColorMode $colorMode = null;
+
     private ?StdinBuffer $stdinBuffer = null;
 
     private string $initialSttyState = '';
@@ -69,6 +71,26 @@ final class Terminal implements TerminalInterface
     public function __construct(
         private readonly EventDispatcherInterface $eventDispatcher = new EventDispatcher(),
     ) {
+    }
+
+    /**
+     * Get the colors the terminal supports, detected from the COLORTERM and TERM environment variables unless setColorMode() was called.
+     */
+    public static function getColorMode(): ColorMode
+    {
+        return self::$colorMode ??= ColorMode::fromEnvironment();
+    }
+
+    /**
+     * Force the colors written to the terminal, like when COLORTERM is lost over SSH.
+     *
+     * Colors that the mode does not have are replaced by similar ones it has.
+     *
+     * @param ColorMode|null $colorMode null to detect it again
+     */
+    public static function setColorMode(?ColorMode $colorMode): void
+    {
+        self::$colorMode = $colorMode;
     }
 
     public function getEventDispatcher(): EventDispatcherInterface
@@ -211,6 +233,8 @@ final class Terminal implements TerminalInterface
 
     public function write(string $data): void
     {
+        $data = self::getColorMode()->reduce($data);
+
         // STDOUT is non-blocking when the event loop driver made STDIN non-blocking, as they usually share the same file description.
         // The write is finished synchronously, so that a frame is never partially drawn.
         while ('' !== $data) {

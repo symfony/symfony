@@ -253,6 +253,38 @@ class TerminalTest extends TestCase
         $this->assertStringEndsWith('[end]', $output);
     }
 
+    /**
+     * @param array<string, string> $env
+     */
+    #[DataProvider('provideColorModes')]
+    public function testWritesTheColorsThatTheTerminalSupports(array $env, ?string $colorMode, string $expected)
+    {
+        $process = proc_open([\PHP_BINARY, \dirname(__DIR__).'/Fixtures/write_colors.php', ...(array) $colorMode], [
+            0 => ['pipe', 'r'],
+            1 => ['pipe', 'w'],
+            2 => ['pipe', 'w'],
+        ], $pipes, null, $env + array_diff_key(getenv(), ['COLORTERM' => true, 'TERM' => true]));
+        fclose($pipes[0]);
+        $output = stream_get_contents($pipes[1]);
+        fclose($pipes[1]);
+        $errors = stream_get_contents($pipes[2]);
+        fclose($pipes[2]);
+
+        $this->assertSame(0, proc_close($process), $errors);
+        $this->assertSame($expected, $output);
+    }
+
+    /**
+     * @return iterable<string, array{array<string, string>, ?string, string}>
+     */
+    public static function provideColorModes(): iterable
+    {
+        yield 'true colors' => [['COLORTERM' => 'truecolor', 'TERM' => 'xterm-256color'], null, "\x1b[1;38;2;255;136;0mx\x1b[0m"];
+        yield '256 colors' => [['TERM' => 'xterm-256color'], null, "\x1b[1;38;5;208mx\x1b[0m"];
+        yield '16 colors' => [['TERM' => 'xterm'], null, "\x1b[1;33mx\x1b[0m"];
+        yield 'forced' => [['TERM' => 'xterm'], 'Ansi24', "\x1b[1;38;2;255;136;0mx\x1b[0m"];
+    }
+
     public function testStopsWatchingStdinOnceItReachedEof()
     {
         $process = proc_open([\PHP_BINARY, \dirname(__DIR__).'/Fixtures/stdin_at_eof.php'], [

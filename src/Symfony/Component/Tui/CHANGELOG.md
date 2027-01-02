@@ -29,6 +29,7 @@ CHANGELOG
  * Go to the first and last items of `SelectListWidget` and `SettingsListWidget` with Home and End
  * Add undo and redo to `InputWidget`, with the `undo` and `redo` keybindings of `EditorWidget`
  * Show the focus of `TabsWidget` with reverse video on the active tab, readable on light and dark terminals
+ * Add `ColorMode`, `Terminal::getColorMode()` and `Terminal::setColorMode()`, and reduce colors to what the terminal supports according to the `COLORTERM` and `TERM` environment variables
 
 8.2
 ---

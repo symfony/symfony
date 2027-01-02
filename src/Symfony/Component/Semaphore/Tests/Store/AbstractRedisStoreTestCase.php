@@ -13,6 +13,7 @@ namespace Symfony\Component\Semaphore\Tests\Store;
 
 use Relay\Cluster as RelayCluster;
 use Relay\Relay;
+use Symfony\Component\Semaphore\Exception\SemaphoreAcquiringException;
 use Symfony\Component\Semaphore\Key;
 use Symfony\Component\Semaphore\PersistingStoreInterface;
 use Symfony\Component\Semaphore\Store\RedisStore;
@@ -71,6 +72,26 @@ abstract class AbstractRedisStoreTestCase extends AbstractStoreTestCase
 
         $this->assertGreaterThan(microtime(true) + 90, (float) $redis->zScore(\sprintf('{%s}:time', $key), $key->getState(RedisStore::class)));
         $this->assertGreaterThan(100, $redis->ttl(\sprintf('{%s}:weight', $key)));
+
+        $store->delete($key);
+    }
+
+    public function testWeightsExpireAfterARefusedAcquisition()
+    {
+        $redis = $this->getRedisConnection();
+        $store = new RedisStore($redis);
+        $resource = uniqid(__METHOD__, true);
+        $key = new Key($resource, 1);
+
+        $store->save($key, 10);
+
+        try {
+            $store->save(new Key($resource, 1), 10);
+            $this->fail('The store shouldn\'t save the second key');
+        } catch (SemaphoreAcquiringException) {
+        }
+
+        $this->assertGreaterThan(10, $redis->ttl(\sprintf('{%s}:weight', $resource)));
 
         $store->delete($key);
     }

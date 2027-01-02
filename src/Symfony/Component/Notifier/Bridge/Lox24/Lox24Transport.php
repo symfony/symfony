@@ -87,7 +87,7 @@ final class Lox24Transport extends AbstractTransport
             'text' => $message->getSubject(),
         ];
 
-        $options = $message->getOptions()?->toArray() ?? [];
+        $options = ($message->getOptions()?->toArray() ?? []) + $this->options;
         $body = $this->setIsTextDeleted($body, $options);
         $body = $this->setCallbackData($body, $options);
         $body = $this->setDeliveryAt($body, $options);

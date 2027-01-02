@@ -1,0 +1,7 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2027-01-02T11:28:39Z
+
+Thanks! I pushed a small change. With the first version, a message that takes 10 minutes also blocked the 8 messages in the buffer. They waited for 10 minutes, even when another worker had nothing to do. That was also the case for transports that have a `visibility_timeout`, where these messages go back to the queue today.
+
+Now the first keepalive gives the buffered messages a known timeout, and doesn't renew it. The messages aren't handled twice anymore, and other workers can still take them. I updated the title and the description.

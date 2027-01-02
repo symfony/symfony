@@ -4,6 +4,7 @@ CHANGELOG
 8.3
 ---
 
+ * Make `DoctrineReceiver` and `DoctrineTransport` implement `BatchRejectingReceiverInterface` to reject several messages per statement
  * Report the number of messages awaiting acknowledgement in `getQueueStats()`
  * Implement `QueueStatsAwareInterface` to report queue statistics for the Doctrine transport
  * Make `DoctrineReceiver` and `DoctrineTransport` implement `ReleasableReceiverInterface`

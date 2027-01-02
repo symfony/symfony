@@ -83,11 +83,10 @@ class CheckCircularReferencesPass implements CompilerPassInterface
 
                 $this->checkedNodes[$id] = true;
                 unset($this->checkedLazyNodes[$id]);
+                array_pop($this->currentPath);
             } else {
                 $this->checkedLazyNodes[$id] = true;
             }
-
-            array_pop($this->currentPath);
         }
     }
 }

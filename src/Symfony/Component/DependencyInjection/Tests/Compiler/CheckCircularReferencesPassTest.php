@@ -13,6 +13,7 @@ namespace Symfony\Component\DependencyInjection\Tests\Compiler;
 
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\DependencyInjection\Argument\IteratorArgument;
+use Symfony\Component\DependencyInjection\Argument\ServiceClosureArgument;
 use Symfony\Component\DependencyInjection\Argument\ServiceLocatorArgument;
 use Symfony\Component\DependencyInjection\Argument\TaggedIteratorArgument;
 use Symfony\Component\DependencyInjection\Compiler\AnalyzeServiceReferencesPass;
@@ -175,6 +176,23 @@ class CheckCircularReferencesPassTest extends TestCase
 
         $this->expectException(ServiceCircularReferenceException::class);
         $this->expectExceptionMessage('Circular reference detected for service "1", path: "1 -> 01 -> 1".');
+
+        $this->process($container);
+    }
+
+    public function testCircularReferencePathAfterLazyReference()
+    {
+        $container = new ContainerBuilder();
+        $container->register('a')->addArgument(new Reference('b'));
+        $container->register('b')->addArgument(new Reference('c'));
+        $container->register('c')
+            ->addArgument(new ServiceClosureArgument(new Reference('x')))
+            ->addArgument(new Reference('d'));
+        $container->register('d')->addArgument(new Reference('b'));
+        $container->register('x');
+
+        $this->expectException(ServiceCircularReferenceException::class);
+        $this->expectExceptionMessage('path: "b -> c -> d -> b".');
 
         $this->process($container);
     }

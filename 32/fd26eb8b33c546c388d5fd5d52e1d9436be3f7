@@ -1,0 +1,15 @@
+---------------------------------------------------------------------------
+
+by xabbuh at 2027-01-01T17:59:43Z
+
+My agent suggests to duplicate the next button, place the first one before previous but hide it. That way the visible result would not change. What do you think?
+
+---------------------------------------------------------------------------
+
+by seb-jean at 2027-01-01T21:24:23Z
+
+> My agent suggests to duplicate the next button, place the first one before previous but hide it. That way the visible result would not change. What do you think?
+
+Good idea, thanks! I updated the PR: the form themes now render a hidden copy of "Next" (or "Finish" on the last step) before "Previous". The visible result does not change.
+
+I put the copy in the themes and not in `NavigatorFlowType`, so the form does not get an extra field.

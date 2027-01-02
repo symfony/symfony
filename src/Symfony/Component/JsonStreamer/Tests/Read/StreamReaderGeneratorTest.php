@@ -134,6 +134,7 @@ class StreamReaderGeneratorTest extends TestCase
         yield ['float_list', Type::list(Type::float())];
 
         yield ['array_shape', Type::arrayShape(['id' => Type::int(), 'name' => Type::string()])];
+        yield ['array_shape_with_objects', Type::arrayShape(['dummy' => Type::object(ClassicDummy::class), 'otherDummy' => Type::object(DummyWithNameAttributes::class), 'name' => Type::string()])];
 
         yield ['dict', Type::dict()];
         yield ['object_dict', Type::dict(Type::object(ClassicDummy::class))];

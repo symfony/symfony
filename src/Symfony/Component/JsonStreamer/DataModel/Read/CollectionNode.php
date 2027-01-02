@@ -22,9 +22,13 @@ use Symfony\Component\TypeInfo\Type\CollectionType;
  */
 final class CollectionNode implements DataModelNodeInterface
 {
+    /**
+     * @param array<DataModelNodeInterface> $shape The nodes of the values of an array shape, by key, when they don't all have the same type
+     */
     public function __construct(
         private CollectionType $type,
         private DataModelNodeInterface $item,
+        private array $shape = [],
     ) {
     }
 
@@ -41,5 +45,13 @@ final class CollectionNode implements DataModelNodeInterface
     public function getItemNode(): DataModelNodeInterface
     {
         return $this->item;
+    }
+
+    /**
+     * @return array<DataModelNodeInterface>
+     */
+    public function getShapeNodes(): array
+    {
+        return $this->shape;
     }
 }

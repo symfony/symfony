@@ -26,6 +26,7 @@ use Symfony\Component\JsonStreamer\Exception\UnsupportedException;
 use Symfony\Component\JsonStreamer\Mapping\PropertyMetadataLoaderInterface;
 use Symfony\Component\JsonStreamer\StreamerDumper;
 use Symfony\Component\TypeInfo\Type;
+use Symfony\Component\TypeInfo\Type\ArrayShapeType;
 use Symfony\Component\TypeInfo\Type\BackedEnumType;
 use Symfony\Component\TypeInfo\Type\BuiltinType;
 use Symfony\Component\TypeInfo\Type\CollectionType;
@@ -226,7 +227,22 @@ final class StreamReaderGenerator
         }
 
         if ($type instanceof CollectionType) {
-            return new CollectionNode($type, $this->createDataModel($type->getCollectionValueType(), $options, $context));
+            $itemNode = $this->createDataModel($type->getCollectionValueType(), $options, $context);
+            $shapeNodes = [];
+
+            // the item node merges the types of all the values, while the key tells which one a value has
+            if ($type instanceof ArrayShapeType && !$itemNode instanceof ScalarNode) {
+                $nodes = [];
+                foreach ($itemNode instanceof CompositeNode ? $itemNode->getNodes() : [$itemNode] as $node) {
+                    $nodes[$node->getIdentifier()] = $node;
+                }
+
+                foreach ($type->getShape() as $key => $value) {
+                    $shapeNodes[$key] = $nodes[(string) $value['type']] ?? $this->createDataModel($value['type'], $options, $context);
+                }
+            }
+
+            return new CollectionNode($type, $itemNode, $shapeNodes);
         }
 
         throw new UnsupportedException(\sprintf('"%s" type is not supported.', (string) $type));

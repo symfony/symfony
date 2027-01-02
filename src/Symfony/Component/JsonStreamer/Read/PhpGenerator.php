@@ -51,7 +51,7 @@ final class PhpGenerator
     public function generate(DataModelNodeInterface $dataModel, bool $decodeFromStream, array $options = [], array $context = []): string
     {
         $context['indentation_level'] = 1;
-        $context['object_nodes'] = $decodeFromStream ? $this->collectObjectNodes($dataModel) : [];
+        $context['object_nodes'] = $this->collectObjectNodes($dataModel);
         $context['cyclic_nodes'] = $decodeFromStream ? $this->collectCyclicNodes($dataModel, $context['object_nodes']) : [];
 
         $providers = $this->generateProviders($dataModel, $decodeFromStream, $context);
@@ -232,12 +232,11 @@ final class PhpGenerator
 
         if ($node instanceof CollectionNode) {
             $itemNode = $node->getItemNode();
-            $itemContext = $context;
-            $itemDecodeFromStream = $decodeFromStream;
+            $shapeNodes = $node->getShapeNodes();
+            $itemNodes = [$itemNode, ...array_values($shapeNodes)];
+            $readAtOnce = $decodeFromStream ? \array_map(fn (DataModelNodeInterface $n): bool => $this->isStructured($n) && $this->canBeReadAtOnce($n, $context['object_nodes']), $itemNodes) : [];
 
-            if ($decodeFromStream && $this->isStructured($itemNode) && $this->canBeReadAtOnce($itemNode, $context['object_nodes'])) {
-                $itemContext['denormalize'] = true;
-                $itemDecodeFromStream = false;
+            if (\in_array(true, $readAtOnce, true)) {
                 $uses .= ', &$readers';
             }
 
@@ -255,8 +254,7 @@ final class PhpGenerator
                 default => 'splitCollection',
             };
 
-            $canDecodeItem = $this->canBeDecodedWithJsonDecode($itemNode, $keepDecodedCollections);
-            $decodeItems = $decodeFromStream && !$cyclic && $canDecodeItem;
+            $decodeItems = $decodeFromStream && !$cyclic && array_all($itemNodes, fn (DataModelNodeInterface $n): bool => $this->canBeDecodedWithJsonDecode($n, $keepDecodedCollections));
             if ($decodeFromStream) {
                 if ($decodeItems) {
                     $dict = match ($splitMethod) {
@@ -279,19 +277,33 @@ final class PhpGenerator
                 $php .= $this->generateTypeGuard($node, false, $context);
             }
 
-            if ($canDecodeItem) {
-                $itemPhp = $this->generateFloatCast($itemNode, match (true) {
-                    $decodeItems => $this->generateValueFormat($itemNode, '$v'),
-                    $decodeFromStream => $this->generateValueFormat($itemNode, '\\'.Decoder::class.'::decodeStream($stream, $v[0], $v[1])'),
-                    $denormalize => $this->generateCheckedScalarValue($itemNode, '$v'),
-                    default => $this->generateValueFormat($itemNode, '$v'),
-                });
-            } elseif ($itemDecodeFromStream) {
-                $itemPhp = $this->providerAccessor($itemNode, $itemContext).'($stream, $v[0], $v[1]'.$this->generateNestedArguments($cyclic, $itemNode, $context).')';
-            } else {
-                $itemPhp = $decodeFromStream
-                    ? '$readers['.var_export($itemNode->getIdentifier(), true).']($stream, $v[0], $v[1]'.$this->generateNestedArguments($cyclic, $itemNode, $context).')'
-                    : $this->providerAccessor($itemNode, $itemContext).'($v)';
+            $generateItem = fn (DataModelNodeInterface $n, bool $readAtOnce): string => match (true) {
+                $this->canBeDecodedWithJsonDecode($n, $keepDecodedCollections) => $this->generateFloatCast($n, match (true) {
+                    $decodeItems => $this->generateValueFormat($n, '$v'),
+                    $decodeFromStream => $this->generateValueFormat($n, '\\'.Decoder::class.'::decodeStream($stream, $v[0], $v[1])'),
+                    $denormalize => $this->generateCheckedScalarValue($n, '$v'),
+                    default => $this->generateValueFormat($n, '$v'),
+                }),
+                $decodeFromStream => ($readAtOnce ? '$readers['.var_export($n->getIdentifier(), true).']' : $this->providerAccessor($n, $context)).'($stream, $v[0], $v[1]'.$this->generateNestedArguments($cyclic, $n, $context).')',
+                default => $this->providerAccessor($n, $context).'($v)',
+            };
+
+            $itemPhp = $generateItem($itemNode, $readAtOnce[0] ?? false);
+            $cases = '';
+
+            foreach (array_keys($shapeNodes) as $i => $key) {
+                // a scalar that doesn't have the type of its key is read with the item node, which checks it
+                $shapeItemPhp = $this->canBeDecodedWithJsonDecode($shapeNodes[$key], $keepDecodedCollections) && !$this->canBeDecodedWithJsonDecode($itemNode, $keepDecodedCollections)
+                    ? $this->generateCheckedShapeValue($shapeNodes[$key], $decodeFromStream ? '\\'.Decoder::class.'::decodeStream($stream, $v[0], $v[1])' : '$v', $denormalize, $itemPhp)
+                    : $generateItem($shapeNodes[$key], $readAtOnce[1 + $i] ?? false);
+
+                if ($itemPhp !== $shapeItemPhp) {
+                    $cases .= var_export((string) $key, true)." => $shapeItemPhp, ";
+                }
+            }
+
+            if ($cases) {
+                $itemPhp = "match ((string) \$k) { {$cases}default => $itemPhp }";
             }
 
             if ($node->getType()->isIdentifiedBy(TypeIdentifier::ARRAY)) {
@@ -314,13 +326,20 @@ final class PhpGenerator
 
             $php .= $this->line('};', $context);
 
-            if (!$this->canBeDecodedWithJsonDecode($itemNode, $keepDecodedCollections)) {
-                $php .= $this->generateProviders($itemNode, $itemDecodeFromStream, $itemContext);
-                $context['providers'] = $itemContext['providers'];
-            }
+            foreach ($itemNodes as $i => $n) {
+                $itemContext = $context;
+                if ($readAtOnce[$i] ?? false) {
+                    $itemContext['denormalize'] = true;
+                }
 
-            if ($decodeFromStream && !$itemDecodeFromStream) {
-                $php .= $this->generateValidators($itemNode, $context).$this->generateEagerReader($itemNode, $context);
+                if (!$this->canBeDecodedWithJsonDecode($n, $keepDecodedCollections)) {
+                    $php .= $this->generateProviders($n, $decodeFromStream && !($readAtOnce[$i] ?? false), $itemContext);
+                    $context['providers'] = $itemContext['providers'];
+                }
+
+                if ($readAtOnce[$i] ?? false) {
+                    $php .= $this->generateValidators($n, $context).$this->generateEagerReader($n, $context);
+                }
             }
 
             return $php;
@@ -568,7 +587,7 @@ final class PhpGenerator
 
         if ($node instanceof CollectionNode) {
             // items that are read at once fall back to their stream provider when they cannot be decoded
-            return [$node->getItemNode()];
+            return [$node->getItemNode(), ...array_values($node->getShapeNodes())];
         }
 
         if ($node instanceof ObjectNode && !$this->getValueObjectTransformerId($node->getType()->getClassName())) {
@@ -597,6 +616,27 @@ final class PhpGenerator
     private function generateCheckedScalarValue(DataModelNodeInterface $node, string $accessor): string
     {
         return "(null === $accessor || \\is_scalar($accessor) ? ".$this->generateValueFormat($node, $accessor).' : '.$this->generateUnexpectedValueThrow($node, $accessor).')';
+    }
+
+    /**
+     * Generates the reading of a value of an array shape that is used as decoded, or "$fallback" when it doesn't have the type of its key.
+     */
+    private function generateCheckedShapeValue(DataModelNodeInterface $node, string $accessor, bool $denormalize, string $fallback): string
+    {
+        $conditions = \array_map(fn (DataModelNodeInterface $n): string => $this->generateCompositeNodeItemCondition($n, '$value', $denormalize), $node instanceof CompositeNode ? $node->getNodes() : [$node]);
+        $value = '$value';
+
+        // JSON integers are decoded as int
+        if ($this->needsFloatCast($node)) {
+            $conditions[] = '\\is_int($value)';
+            $value = '(\\is_int($value) ? (float) $value : $value)';
+        }
+
+        // the first condition assigns the value, so that the accessor is evaluated once
+        $condition = implode(' || ', $conditions);
+        $condition = substr_replace($condition, "(\$value = $accessor)", strpos($condition, '$value'), \strlen('$value'));
+
+        return "($condition ? $value : $fallback)";
     }
 
     private function generateUnexpectedValueThrow(DataModelNodeInterface $node, string $accessor): string
@@ -879,7 +919,11 @@ final class PhpGenerator
     private function collectObjectNodes(DataModelNodeInterface $node, array &$nodes = []): array
     {
         if ($node instanceof CollectionNode) {
-            return $this->collectObjectNodes($node->getItemNode(), $nodes);
+            foreach ([$node->getItemNode(), ...array_values($node->getShapeNodes())] as $n) {
+                $this->collectObjectNodes($n, $nodes);
+            }
+
+            return $nodes;
         }
 
         if ($node instanceof CompositeNode) {
@@ -972,7 +1016,8 @@ final class PhpGenerator
 
         if ($node instanceof CollectionNode) {
             // json_decode() returns arrays, while collection objects are read as generators
-            return $keepDecodedCollections && !$node->getType()->isIdentifiedBy(TypeIdentifier::OBJECT) && !$this->needsFloatCast($node->getItemNode()) && $this->canBeDecodedWithJsonDecode($node->getItemNode(), $keepDecodedCollections);
+            return $keepDecodedCollections && !$node->getType()->isIdentifiedBy(TypeIdentifier::OBJECT)
+                && array_all([$node->getItemNode(), ...$node->getShapeNodes()], fn (DataModelNodeInterface $n): bool => !$this->needsFloatCast($n) && $this->canBeDecodedWithJsonDecode($n, $keepDecodedCollections));
         }
 
         if ($node instanceof ObjectNode) {

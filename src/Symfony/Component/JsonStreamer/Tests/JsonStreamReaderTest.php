@@ -34,6 +34,7 @@ use Symfony\Component\JsonStreamer\Tests\Fixtures\Enum\DummyOtherBackedEnum;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Mapping\SyntheticPropertyMetadataLoader;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\CamelCaseDummy;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\ClassicDummy;
+use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithArrayShape;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithBackedEnumValueTransformer;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithBcMathNumber;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithBoundGenerics;
@@ -324,6 +325,82 @@ class JsonStreamReaderTest extends TestCase
         $type = Type::arrayShape(["it's" => Type::int(), "a\\'b" => Type::int()]);
 
         $this->assertRead($reader, ["it's" => 1, "a\\'b" => 2], '{"it\'s": 1, "a\\\\\'b": 2}', $type);
+    }
+
+    public function testReadArrayShapeWithDifferentTypes()
+    {
+        $reader = JsonStreamReader::create([], $this->streamReadersDir);
+        $type = Type::arrayShape([
+            'object' => Type::object(ClassicDummy::class),
+            'otherObject' => ['type' => Type::nullable(Type::object(DummyWithNameAttributes::class)), 'optional' => true],
+            'date' => Type::object(\DateTimeImmutable::class),
+            'string' => Type::string(),
+            'float' => Type::nullable(Type::float()),
+            'list' => Type::list(Type::object(ClassicDummy::class)),
+            'otherList' => Type::list(Type::object(DummyWithNameAttributes::class)),
+            'shape' => Type::arrayShape(['object' => Type::object(DummyWithNameAttributes::class), 'otherObject' => Type::object(ClassicDummy::class)]),
+        ]);
+
+        $this->assertRead($reader, function (mixed $read) {
+            $this->assertInstanceOf(ClassicDummy::class, $read['object']);
+            $this->assertSame(10, $read['object']->id);
+            $this->assertInstanceOf(DummyWithNameAttributes::class, $read['otherObject']);
+            $this->assertSame(20, $read['otherObject']->id);
+            $this->assertEquals(new \DateTimeImmutable('2024-11-20T00:00:00+00:00'), $read['date']);
+            $this->assertSame('foo', $read['string']);
+            $this->assertSame(1.0, $read['float']);
+            $this->assertInstanceOf(ClassicDummy::class, $read['list'][0]);
+            $this->assertInstanceOf(DummyWithNameAttributes::class, $read['otherList'][0]);
+            $this->assertInstanceOf(DummyWithNameAttributes::class, $read['shape']['object']);
+            $this->assertInstanceOf(ClassicDummy::class, $read['shape']['otherObject']);
+        }, '{"object": {"id": 10}, "otherObject": {"@id": 20}, "date": "2024-11-20T00:00:00+00:00", "string": "foo", "float": 1, "list": [{"id": 30}], "otherList": [{"@id": 40}], "shape": {"object": {"@id": 50}, "otherObject": {"id": 60}}}', $type);
+
+        $this->assertRead($reader, function (mixed $read) {
+            $this->assertSame(['otherObject', 'list'], array_keys($read));
+            $this->assertNull($read['otherObject']);
+            $this->assertSame([], $read['list']);
+        }, '{"otherObject": null, "list": []}', $type);
+    }
+
+    #[TestWith(['{"dummy": {"id": 10}, "name": 5}', false])]
+    #[TestWith(['{"dummy": {"id": 10}, "name": 5}', true])]
+    #[TestWith(['{"dummy": {"id": 10}, "name": null}', false])]
+    #[TestWith(['{"dummy": {"id": 10}, "name": null}', true])]
+    public function testThrowWhenReadingArrayShapeWithScalarOfWrongType(string $json, bool $fromStream)
+    {
+        if ($fromStream) {
+            $resource = fopen('php://temp', 'w');
+            fwrite($resource, $json);
+            rewind($resource);
+        }
+
+        $this->expectException(UnexpectedValueException::class);
+
+        JsonStreamReader::create([], $this->streamReadersDir)->read($resource ?? $json, Type::arrayShape(['dummy' => Type::object(ClassicDummy::class), 'name' => Type::string()]));
+    }
+
+    public function testReadListShapeWithDifferentTypes()
+    {
+        $reader = JsonStreamReader::create([], $this->streamReadersDir);
+
+        $this->assertRead($reader, function (mixed $read) {
+            $this->assertInstanceOf(ClassicDummy::class, $read[0]);
+            $this->assertInstanceOf(DummyWithNameAttributes::class, $read[1]);
+            $this->assertSame('foo', $read[2]);
+        }, '[{"id": 10}, {"@id": 20}, "foo"]', Type::arrayShape([Type::object(ClassicDummy::class), Type::object(DummyWithNameAttributes::class), Type::string()]));
+    }
+
+    public function testReadArrayShapeOfObjectWithSameArrayShape()
+    {
+        $reader = JsonStreamReader::create([], $this->streamReadersDir);
+
+        $this->assertRead($reader, function (mixed $read) {
+            $this->assertInstanceOf(DummyWithNameAttributes::class, $read['dummy']);
+            $this->assertInstanceOf(DummyWithArrayShape::class, $read['self']);
+            $this->assertInstanceOf(DummyWithNameAttributes::class, $read['self']->shape['dummy']);
+            $this->assertSame(20, $read['self']->shape['dummy']->id);
+            $this->assertNull($read['self']->shape['self']);
+        }, '{"dummy": {"@id": 10}, "self": {"shape": {"dummy": {"@id": 20}, "self": null}}}', Type::arrayShape(['dummy' => Type::object(DummyWithNameAttributes::class), 'self' => Type::nullable(Type::object(DummyWithArrayShape::class))]));
     }
 
     public function testReadObjectWithQuotedStreamedNameAndValueTransformerId()

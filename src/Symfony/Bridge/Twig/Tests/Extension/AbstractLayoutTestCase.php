@@ -21,6 +21,8 @@ use Symfony\Component\Form\Extension\Core\Type\DateType;
 use Symfony\Component\Form\Extension\Core\Type\PercentType;
 use Symfony\Component\Form\Extension\Core\Type\SubmitType;
 use Symfony\Component\Form\Extension\Core\Type\TextType;
+use Symfony\Component\Form\Extension\Core\Type\TimeType;
+use Symfony\Component\Form\Extension\Core\Type\WeekType;
 use Symfony\Component\Form\Extension\Csrf\CsrfExtension;
 use Symfony\Component\Form\Flow\DataStorage\InMemoryDataStorage;
 use Symfony\Component\Form\Flow\Type\FormFlowType;
@@ -186,6 +188,45 @@ abstract class AbstractLayoutTestCase extends FormLayoutTestCase
         ]);
 
         $this->assertMatchesXpath($this->renderRow($form->createView()), '//*[@id="name"][@role="radiogroup"][@aria-labelledby="foo"]');
+    }
+
+    #[TestWith([DateType::class, ['widget' => 'choice'], ['Year', 'Month', 'Day']])]
+    #[TestWith([DateType::class, ['widget' => 'text'], ['Year', 'Month', 'Day']])]
+    #[TestWith([TimeType::class, ['widget' => 'choice', 'with_seconds' => true], ['Hour', 'Minute', 'Second']])]
+    #[TestWith([TimeType::class, ['widget' => 'text', 'with_seconds' => true], ['Hour', 'Minute', 'Second']])]
+    #[TestWith([WeekType::class, ['widget' => 'choice', 'input' => 'array'], ['Year', 'Week']])]
+    #[TestWith([WeekType::class, ['widget' => 'text', 'input' => 'array'], ['Year', 'Week']])]
+    #[TestWith([DateTimeType::class, ['widget' => 'choice'], ['Year', 'Month', 'Day', 'Hour', 'Minute']])]
+    #[TestWith([DateTimeType::class, ['date_widget' => 'single_text', 'time_widget' => 'single_text'], ['Date', 'Time']])]
+    public function testFieldsOfDatesAndTimesAreNamed(string $type, array $options, array $names)
+    {
+        $form = $this->factory->createNamed('name', $type, null, $options);
+        $html = $this->renderWidget($form->createView());
+
+        $this->assertMatchesXpath($html, '//*[self::input or self::select]', \count($names));
+
+        foreach ($names as $name) {
+            $this->assertMatchesXpath($html, \sprintf('//*[self::input or self::select][@aria-label="%s" or @id=//label[.="[trans]%1$s[/trans]"]/@for]', $name));
+        }
+    }
+
+    #[TestWith([DateType::class, ['widget' => 'text'], 'day'])]
+    #[TestWith([TimeType::class, ['widget' => 'text'], 'hour'])]
+    #[TestWith([WeekType::class, ['widget' => 'text', 'input' => 'array'], 'week'])]
+    #[TestWith([DateTimeType::class, ['date_widget' => 'single_text', 'time_widget' => 'single_text'], 'time'])]
+    public function testCustomNameOfFieldOfDateOrTime(string $type, array $options, string $field)
+    {
+        $view = $this->factory->createNamed('name', $type, null, $options)->createView();
+        $view[$field]->vars['attr'] = ['aria-label' => 'foo', 'data-foo' => 'bar'];
+
+        $this->assertMatchesXpath($this->renderWidget($view), '//input[@aria-label="foo"][@data-foo="bar"]');
+    }
+
+    public function testFieldsOfDateTimeWithoutLabel()
+    {
+        $form = $this->factory->createNamed('name', DateTimeType::class, null, ['date_widget' => 'single_text', 'time_widget' => 'single_text', 'label' => false]);
+
+        $this->assertMatchesXpath($this->renderWidget($form->createView()), '//input[not(@aria-label)]', 2);
     }
 
     public function testLabelWithCustomTextPassedAsOption()

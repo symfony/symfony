@@ -54,8 +54,8 @@
                 {%- if form.time.second is defined %}{{ form_label(form.time.second) }}{% endif -%}
             </div>
 
-            {{- form_widget(form.date, {datetime: true}) -}}
-            {{- form_widget(form.time, {datetime: true}) -}}
+            {{- form_widget(form.date, form.date.vars.compound ? {datetime: true} : {datetime: true, attr: {'aria-label': form.date.vars.attr['aria-label'] ?? field_label(form.date) ?? false}}) -}}
+            {{- form_widget(form.time, form.time.vars.compound ? {datetime: true} : {datetime: true, attr: {'aria-label': form.time.vars.attr['aria-label'] ?? field_label(form.time) ?? false}}) -}}
         </div>
     {%- endif -%}
 {%- endblock datetime_widget %}

@@ -910,6 +910,161 @@ class FormFlowTest extends TestCase
         self::assertFalse($flow->isSubmitted());
     }
 
+    public function testSubmitPreviousStep()
+    {
+        $data = new UserSignUp();
+        $data->firstName = 'John';
+        $data->worker = true;
+        $data->company = 'Acme';
+        $data->currentStep = 'account';
+
+        $flow = $this->factory->create(UserSignUpType::class, $data);
+
+        self::assertSame('account', $flow->getCursor()->getCurrentStep());
+
+        $flow->submit([
+            'personal' => [
+                'firstName' => 'Jane',
+                'lastName' => 'Doe',
+                'worker' => '1',
+            ],
+            'navigator' => [
+                'next' => '',
+            ],
+        ]);
+
+        self::assertTrue($flow->isSubmitted());
+        self::assertTrue($flow->isValid());
+        self::assertTrue($flow->getClickedButton()?->isNextAction());
+        self::assertSame('Jane', $data->firstName);
+        self::assertSame('Acme', $data->company);
+
+        $flow = $flow->getStepForm();
+
+        self::assertSame('professional', $flow->getCursor()->getCurrentStep());
+        self::assertTrue($flow->has('professional'));
+        self::assertSame('Acme', $flow->get('professional')->get('company')->getData());
+    }
+
+    public function testSubmitPreviousStepWithErrors()
+    {
+        $data = new UserSignUp();
+        $data->firstName = 'John';
+        $data->currentStep = 'account';
+
+        $flow = $this->factory->create(UserSignUpType::class, $data);
+        $flow->submit([
+            'personal' => [
+                'firstName' => '',
+            ],
+            'navigator' => [
+                'next' => '',
+            ],
+        ]);
+
+        self::assertTrue($flow->isSubmitted());
+        self::assertFalse($flow->isValid());
+        self::assertSame($flow, $flow->getStepForm());
+        self::assertSame('personal', $flow->getCursor()->getCurrentStep());
+        self::assertCount(1, $flow->get('personal')->get('firstName')->getErrors());
+        self::assertFalse($flow->has('account'));
+        self::assertSame('personal', $flow->createView()->vars['cursor']->getCurrentStep());
+    }
+
+    public function testCannotFinishFromPreviousStep()
+    {
+        $data = new UserSignUp();
+        $data->firstName = 'John';
+        $data->currentStep = 'account';
+
+        $flow = $this->factory->create(UserSignUpType::class, $data);
+
+        self::assertTrue($flow->get('navigator')->has('finish'));
+
+        $flow->submit([
+            'personal' => [
+                'firstName' => 'John',
+            ],
+            'navigator' => [
+                'finish' => '',
+            ],
+        ]);
+
+        self::assertFalse($flow->isValid());
+        self::assertFalse($flow->isFinished());
+        self::assertFalse($flow->get('navigator')->has('finish'));
+    }
+
+    public function testIgnoreSubmissionOfNextStep()
+    {
+        $data = new UserSignUp();
+        $data->firstName = 'John';
+        $data->worker = true;
+        $data->currentStep = 'professional';
+
+        $flow = $this->factory->create(UserSignUpType::class, $data);
+
+        self::assertTrue($flow->get('navigator')->has('previous'));
+
+        $flow->submit([
+            'account' => [
+                'email' => 'john@acme.com',
+                'password' => 'eBvU2vBLfSXqf36',
+            ],
+            'navigator' => [
+                'finish' => '',
+            ],
+        ]);
+
+        self::assertFalse($flow->isSubmitted());
+        self::assertSame('professional', $flow->getCursor()->getCurrentStep());
+        self::assertNull($data->email);
+    }
+
+    public function testIgnoreSubmissionOfPreviousStepWithoutPreviousButton()
+    {
+        $data = new UserSignUp();
+        $data->firstName = 'John';
+        $data->currentStep = 'account';
+
+        $flow = $this->factory->create(UserSignUpType::class, $data);
+        $flow->get('navigator')->remove('previous');
+        $flow->submit([
+            'personal' => [
+                'firstName' => 'Jane',
+            ],
+            'navigator' => [
+                'next' => '',
+            ],
+        ]);
+
+        self::assertFalse($flow->isSubmitted());
+        self::assertSame('account', $flow->getCursor()->getCurrentStep());
+        self::assertSame('John', $data->firstName);
+    }
+
+    public function testIgnoreSubmissionOfSkippedPreviousStep()
+    {
+        $data = new UserSignUp();
+        $data->firstName = 'John';
+        $data->worker = false;
+        $data->currentStep = 'account';
+
+        $flow = $this->factory->create(UserSignUpType::class, $data);
+        $flow->submit([
+            'professional' => [
+                'company' => 'Acme',
+            ],
+            'navigator' => [
+                'next' => '',
+            ],
+        ]);
+
+        self::assertFalse($flow->isSubmitted());
+        self::assertSame('account', $flow->getCursor()->getCurrentStep());
+        self::assertNull($data->company);
+    }
+
     public function testViewVars()
     {
         $flow = $this->factory->create(UserSignUpType::class, new UserSignUp());

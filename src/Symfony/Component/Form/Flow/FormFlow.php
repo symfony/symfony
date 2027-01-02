@@ -49,8 +49,8 @@ class FormFlow extends Form implements FormFlowInterface
             throw new TransformationFailedException('The submitted data must be an array.');
         }
 
-        if (!$this->isCurrentStepSubmitted($submittedData)) {
-            // the submitted data doesn't match the current step,
+        if (!$this->isCurrentStepSubmitted($submittedData) && !$this->moveBackToSubmittedStep($submittedData)) {
+            // the submitted data matches neither the current step nor a previous one,
             // it's probably a reload of a POST visit from a different step
             return $this;
         }
@@ -257,5 +257,43 @@ class FormFlow extends Form implements FormFlowInterface
         }
 
         return true;
+    }
+
+    /**
+     * Follows users who submit a previous step again, from the history of the browser or from another tab,
+     * provided that the current step lets them go back.
+     */
+    private function moveBackToSubmittedStep(array $submittedData): bool
+    {
+        $previousSteps = \array_slice($this->cursor->getSteps(), 0, $this->cursor->getStepIndex());
+        $step = current(array_intersect($previousSteps, array_keys($submittedData)));
+
+        if (false === $step || !$this->hasPreviousButton($this) || $this->config->getStep($step)->isSkipped($this->getData())) {
+            return false;
+        }
+
+        $this->moveBackTo($step);
+        $stepForm = $this->newStepForm();
+
+        foreach ($this->all() as $name => $child) {
+            $this->remove($name);
+        }
+
+        foreach ($stepForm->all() as $child) {
+            $this->add($child);
+        }
+
+        return true;
+    }
+
+    private function hasPreviousButton(FormInterface $form): bool
+    {
+        foreach ($form as $child) {
+            if ($child instanceof ButtonFlowInterface ? $child->isPreviousAction() : $this->hasPreviousButton($child)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

@@ -314,15 +314,15 @@ class PhpFrameworkExtensionTest extends FrameworkExtensionTestCase
         });
     }
 
-    public function testRateLimiterAnchorAtRequiresMonthlyOrYearlyInterval()
+    public function testRateLimiterAnchorAtRejectsIntervalsShorterThanADay()
     {
         $this->expectException(InvalidConfigurationException::class);
-        $this->expectExceptionMessage('The "anchor_at" option requires an "interval" of at least one month.');
+        $this->expectExceptionMessage('The "anchor_at" option requires an "interval" of');
 
         $this->createContainerFromClosure(static function ($container) {
             $container->loadFromExtension('framework', [
                 'rate_limiter' => [
-                    'sub_month' => [
+                    'sub_day' => [
                         'policy' => 'fixed_window',
                         'limit' => 10,
                         'interval' => '1 hour',

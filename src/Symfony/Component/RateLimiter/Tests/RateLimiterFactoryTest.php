@@ -13,6 +13,7 @@ namespace Symfony\Component\RateLimiter\Tests;
 
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Symfony\Bridge\PhpUnit\ClockMock;
 use Symfony\Component\OptionsResolver\Exception\MissingOptionsException;
@@ -162,6 +163,28 @@ class RateLimiterFactoryTest extends TestCase
             'interval' => '5 seconds',
             'anchor_at' => '2024-01-05 00:00:00 UTC',
         ], new InMemoryStorage());
+    }
+
+    #[Group('time-sensitive')]
+    #[TestWith(['30 days', '2026-01-15', '2026-02-09'])]
+    #[TestWith(['30 days', '2026-02-15', '2026-03-11'])]
+    #[TestWith(['90 days', '2026-02-15', '2026-04-10'])]
+    #[TestWith(['6 weeks', '2026-11-15', '2026-12-12'])]
+    public function testAnchoredWindowsWithAnIntervalInDaysDoNotDependOnTheCurrentDate(string $interval, string $now, string $expectedResetAt)
+    {
+        ClockMock::register(InMemoryStorage::class);
+        ClockMock::register(FixedWindowLimiter::class);
+        ClockMock::withClockMock((new \DateTimeImmutable($now.' UTC'))->getTimestamp());
+
+        $factory = new RateLimiterFactory([
+            'policy' => 'fixed_window',
+            'id' => 'test',
+            'limit' => 5,
+            'interval' => $interval,
+            'anchor_at' => '2026-01-10 00:00:00 UTC',
+        ], new InMemoryStorage());
+
+        $this->assertSame($expectedResetAt.' 00:00:00', $factory->create('key')->consume()->getResetAt()->format('Y-m-d H:i:s'));
     }
 
     #[Group('time-sensitive')]

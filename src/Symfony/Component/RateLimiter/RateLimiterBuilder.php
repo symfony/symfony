@@ -51,8 +51,8 @@ final class RateLimiterBuilder
      *                                                 "minute", "hour", "day", "week" or "month" (or their
      *                                                 plural equivalent)
      * @param \DateTimeInterface|string|null $anchorAt Align the window to a calendar starting at this datetime
-     *                                                 instead of the first hit; requires an "$interval" of at
-     *                                                 least one month. Timezone-less strings are parsed as UTC.
+     *                                                 instead of the first hit; requires an "$interval" of days,
+     *                                                 weeks, months or years. Timezone-less strings are parsed as UTC.
      */
     public function fixedWindow(string $id, int $limit, \DateInterval|string $interval, \DateTimeInterface|string|null $anchorAt = null): RateLimiterFactoryInterface
     {

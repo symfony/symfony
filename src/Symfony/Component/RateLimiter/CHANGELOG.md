@@ -1,6 +1,11 @@
 CHANGELOG
 =========
 
+8.3
+---
+
+ * Allow intervals of days and weeks with the `anchor_at` option and the `$anchorAt` argument of `FixedWindowLimiter`
+
 8.2
 ---
 

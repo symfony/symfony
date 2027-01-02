@@ -12,6 +12,7 @@
 namespace Symfony\Component\RateLimiter\Policy;
 
 use Symfony\Component\RateLimiter\LimiterStateInterface;
+use Symfony\Component\RateLimiter\Util\TimeUtil;
 
 /**
  * State of a fixed window aligned to calendar boundaries.
@@ -142,6 +143,12 @@ final class CalendarAlignedWindow implements LimiterStateInterface
 
     private function getPeriodBoundary(int $periods): \DateTimeImmutable
     {
+        if (null !== $this->anchor && 0 === $this->interval->y && 0 === $this->interval->m) {
+            $period = (int) round(($this->periodEnd->getTimestamp() - $this->anchor->getTimestamp()) / (86400 * $this->interval->d));
+
+            return TimeUtil::addPeriodsOfDays($this->anchor, $this->interval, $period + $periods - 1);
+        }
+
         $boundary = $this->periodEnd;
         for ($i = 1; $i < $periods; ++$i) {
             if (null === $this->anchor || $boundary >= $this->anchor) {

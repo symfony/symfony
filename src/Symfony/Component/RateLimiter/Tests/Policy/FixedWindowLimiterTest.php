@@ -534,6 +534,10 @@ class FixedWindowLimiterTest extends TestCase
         yield 'years' => ['2024-01-01 UTC', 'P1Y', ['2025-01-01', '2026-01-01', '2027-01-01']];
         yield 'compound interval' => ['2026-01-01 UTC', 'P1M1D', ['2026-02-02', '2026-03-03', '2026-04-04']];
         yield 'month end' => ['2024-01-31 UTC', 'P1M', ['2024-03-02', '2024-04-02', '2024-05-02']];
+        yield 'days' => ['2026-01-30 UTC', 'P1D', ['2026-01-31', '2026-02-01', '2026-02-02']];
+        yield 'weeks' => ['2026-01-05 UTC', 'P1W', ['2026-01-12', '2026-01-19', '2026-01-26']];
+        yield 'days with daylight saving' => ['2026-03-07 America/New_York', 'P1D', ['2026-03-08', '2026-03-09', '2026-03-10']];
+        yield 'days when midnight does not exist' => ['2018-11-03 America/Sao_Paulo', 'P1D', ['2018-11-04 01:00', '2018-11-05', '2018-11-06']];
     }
 
     #[DataProvider('provideCalendarReservationCarryOver')]
@@ -727,12 +731,54 @@ class FixedWindowLimiterTest extends TestCase
         $this->assertSame($expected->getTimestamp(), $rateLimit->getRetryAfter()->getTimestamp());
     }
 
-    public function testCalendarAnchorRejectsSubMonthInterval()
+    #[DataProvider('provideDailyPeriods')]
+    public function testCalendarAnchorDaily(string $now, string $resetAt, string $anchor = '2024-01-01')
+    {
+        $tz = new \DateTimeZone('Europe/Paris');
+        ClockMock::withClockMock((new \DateTimeImmutable($now, $tz))->getTimestamp());
+        $limiter = new FixedWindowLimiter('cal', 1, new \DateInterval('P1D'), $this->storage, null, new \DateTimeImmutable($anchor, $tz));
+
+        $limiter->consume();
+        $rateLimit = $limiter->consume();
+        $resetAt = (new \DateTimeImmutable($resetAt, $tz))->getTimestamp();
+
+        $this->assertFalse($rateLimit->isAccepted());
+        $this->assertSame($resetAt, $rateLimit->getRetryAfter()->getTimestamp());
+
+        ClockMock::withClockMock($resetAt - 1);
+        $this->assertFalse($limiter->consume()->isAccepted());
+
+        ClockMock::withClockMock($resetAt);
+        $this->assertTrue($limiter->consume()->isAccepted());
+    }
+
+    public static function provideDailyPeriods(): iterable
+    {
+        yield 'same offset as the anchor' => ['2026-01-15 18:37', '2026-01-16 00:00'];
+        yield 'other offset than the anchor' => ['2026-07-15 18:37', '2026-07-16 00:00'];
+        yield 'other offset than the anchor, right after midnight' => ['2026-07-15 00:00', '2026-07-16 00:00'];
+        yield 'other offset than the anchor, right before midnight' => ['2026-07-15 23:59', '2026-07-16 00:00'];
+        yield 'summer anchor, right after midnight' => ['2026-01-15 00:00', '2026-01-16 00:00', '2024-07-01'];
+        yield 'summer anchor, right before midnight' => ['2026-01-15 23:59', '2026-01-16 00:00', '2024-07-01'];
+        yield 'day of 23 hours' => ['2026-03-29 01:00', '2026-03-30 00:00'];
+        yield 'future anchor' => ['2026-07-15 18:37', '2026-07-16 00:00', '2030-01-01'];
+        yield 'anchor during the day' => ['2026-07-15 03:00', '2026-07-15 06:00', '2024-01-01 06:00'];
+    }
+
+    #[DataProvider('provideIntervalsThatAreNotMadeOfDays')]
+    public function testCalendarAnchorRejectsIntervalsThatAreNotMadeOfDays(string $interval)
     {
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('The "anchorAt" option');
+        $this->expectExceptionMessage('requires an interval of days, weeks, months or years.');
 
-        new FixedWindowLimiter('cal', 1, new \DateInterval('PT1M'), $this->storage, null, new \DateTimeImmutable('2024-01-01'));
+        new FixedWindowLimiter('cal', 1, new \DateInterval($interval), $this->storage, null, new \DateTimeImmutable('2024-01-01'));
+    }
+
+    public static function provideIntervalsThatAreNotMadeOfDays(): iterable
+    {
+        yield 'minutes' => ['PT1M'];
+        yield 'hours' => ['PT24H'];
+        yield 'days and hours' => ['P1DT12H'];
     }
 
     public function testCalendarAnchorRespectsTimezone()

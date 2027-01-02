@@ -110,10 +110,26 @@ class ConfigurationTest extends TestCase
         $this->process(['foo' => ['policy' => 'sliding_window', 'limit' => 5, 'interval' => '1 month', 'anchor_at' => '2024-01-05 00:00:00 UTC']]);
     }
 
-    public function testAnchorAtRequiresAMonthlyOrYearlyInterval()
+    #[DataProvider('provideCalendarIntervals')]
+    public function testAnchorAtAcceptsCalendarIntervals(string $interval)
+    {
+        $config = $this->process(['foo' => ['policy' => 'fixed_window', 'limit' => 5, 'interval' => $interval, 'anchor_at' => '2024-01-05 00:00:00 UTC']]);
+
+        $this->assertSame('2024-01-05 00:00:00 UTC', $config['limiters']['foo']['anchor_at']);
+    }
+
+    public static function provideCalendarIntervals(): iterable
+    {
+        yield ['1 day'];
+        yield ['2 weeks'];
+        yield ['1 month'];
+        yield ['1 year'];
+    }
+
+    public function testAnchorAtRejectsIntervalsShorterThanADay()
     {
         $this->expectException(InvalidConfigurationException::class);
-        $this->expectExceptionMessage('The "anchor_at" option requires an "interval" of at least one month.');
+        $this->expectExceptionMessage('The "anchor_at" option requires an "interval" of days, weeks, months or years.');
 
         $this->process(['foo' => ['policy' => 'fixed_window', 'limit' => 5, 'interval' => '1 hour', 'anchor_at' => '2024-01-05 00:00:00 UTC']]);
     }

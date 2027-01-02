@@ -226,8 +226,8 @@ final class VcsIgnoredFilterIterator extends \FilterIterator
                 continue;
             }
 
-            if (str_starts_with($line, '#') || str_starts_with($line, "\xEF\xBB\xBF")) {
-                // the leading "!" and BOM are already stripped, so a "#" or a BOM here starts a pattern
+            if (str_starts_with($line, '#') || str_starts_with($line, '!') || str_starts_with($line, "\xEF\xBB\xBF")) {
+                // the leading "!" and BOM are already stripped, so a "#", a "!" or a BOM here starts a pattern
                 $line = '\\'.$line;
             }
 

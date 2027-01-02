@@ -101,6 +101,16 @@ class ImportMapManager
             $entriesToRemove[$packageName] = $currentEntries->get($packageName);
         }
 
+        foreach ($packagesToUpdate as $packageName) {
+            foreach ($currentEntries as $entry) {
+                if ($entry->isRemotePackage() && \in_array($packageName, [$entry->importName, $entry->getPackageName()], true)) {
+                    continue 2;
+                }
+            }
+
+            throw new \InvalidArgumentException(\sprintf('Package "%s" listed for update was not found in "importmap.php".', $packageName));
+        }
+
         foreach ($entriesToRemove as $entry) {
             $this->cleanupPackageFiles($entry);
             $currentEntries->remove($entry->importName);
@@ -111,7 +121,7 @@ class ImportMapManager
         if ($update) {
             foreach ($currentEntries as $entry) {
                 $importName = $entry->importName;
-                if (!$entry->isRemotePackage() || ($packagesToUpdate && !\in_array($importName, $packagesToUpdate, true))) {
+                if (!$entry->isRemotePackage() || ($packagesToUpdate && !array_intersect([$importName, $entry->getPackageName()], $packagesToUpdate))) {
                     continue;
                 }
 

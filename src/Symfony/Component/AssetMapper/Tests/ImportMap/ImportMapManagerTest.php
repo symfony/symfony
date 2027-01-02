@@ -445,6 +445,65 @@ class ImportMapManagerTest extends TestCase
         $manager->update(['cowsay']);
     }
 
+    public function testUpdatePackageUpdatesAllItsEntries()
+    {
+        $this->packageResolver = $this->createMock(PackageResolverInterface::class);
+        $manager = $this->createImportMapManager();
+        $this->mockImportMap([
+            self::createRemoteEntry('bootstrap/js/dist/modal.js', version: '5.1.3'),
+            self::createRemoteEntry('bootstrap/dist/css/bootstrap.min.css', version: '5.1.3', type: ImportMapType::CSS),
+            self::createRemoteEntry('bs', version: '5.1.3', packageSpecifier: 'bootstrap'),
+            self::createRemoteEntry('bootstrap-icons', version: '1.10.0'),
+            self::createRemoteEntry('@acme/bootstrap', version: '1.0.0'),
+            self::createLocalEntry('app', path: 'app.js'),
+        ]);
+
+        $this->packageResolver->expects($this->once())
+            ->method('resolvePackages')
+            ->willReturnCallback(static fn (array $packages) => \array_map(static fn (PackageRequireOptions $package) => new ResolvedImportMapPackage($package, '5.3.8', ImportMapType::JS), $packages))
+        ;
+        $this->configReader->expects($this->once())
+            ->method('writeEntries')
+            ->with($this->callback(function (ImportMapEntries $entries) {
+                $this->assertSame('5.3.8', $entries->get('bootstrap/js/dist/modal.js')->version);
+                $this->assertSame('5.3.8', $entries->get('bootstrap/dist/css/bootstrap.min.css')->version);
+                $this->assertSame('5.3.8', $entries->get('bs')->version);
+                $this->assertSame('1.10.0', $entries->get('bootstrap-icons')->version);
+                $this->assertSame('1.0.0', $entries->get('@acme/bootstrap')->version);
+
+                return true;
+            }))
+        ;
+
+        $manager->update(['bootstrap']);
+    }
+
+    #[DataProvider('provideUpdatesOfPackagesThatAreNotFound')]
+    public function testUpdateFailsWhenAPackageIsNotFound(array $packages, string $notFoundPackage)
+    {
+        $this->packageResolver = $this->createMock(PackageResolverInterface::class);
+        $manager = $this->createImportMapManager();
+        $this->mockImportMap([
+            self::createRemoteEntry('bootstrap', version: '5.1.3'),
+            self::createRemoteEntry('icons', version: '1.10.0', packageSpecifier: 'bootstrap-icons'),
+            self::createLocalEntry('app', path: 'app.js'),
+        ]);
+
+        $this->packageResolver->expects($this->never())->method('resolvePackages');
+        $this->configReader->expects($this->never())->method('writeEntries');
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage(\sprintf('Package "%s" listed for update was not found in "importmap.php".', $notFoundPackage));
+
+        $manager->update($packages);
+    }
+
+    public static function provideUpdatesOfPackagesThatAreNotFound(): iterable
+    {
+        yield 'unknown package' => [['bootstrap', 'icons', 'bootstrap-icons', 'lodash'], 'lodash'];
+        yield 'local entry' => [['app'], 'app'];
+    }
+
     #[DataProvider('getPackageNameTests')]
     public function testParsePackageName(string $packageName, array $expectedReturn)
     {

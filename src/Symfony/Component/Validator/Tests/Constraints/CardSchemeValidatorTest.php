@@ -109,6 +109,13 @@ class CardSchemeValidatorTest extends ConstraintValidatorTestCase
             ['DINERS', '30569309025904'],
             ['DINERS', '36088894118515'],
             ['DINERS', '38520000023237'],
+            ['DINERS', '3056930009020004'],
+            ['DINERS', '3095000000000000'],
+            ['DINERS', '3612569856088370'],
+            ['DINERS', '362272000000007'],
+            ['DINERS', '3622720000000000007'],
+            ['DINERS', '3852000000000000001'],
+            ['DINERS', '3900000000000005'],
             ['DISCOVER', '6011111111111117'],
             ['DISCOVER', '6011000990139424'],
             ['DISCOVER', '6221260000000000'],
@@ -161,6 +168,10 @@ class CardSchemeValidatorTest extends ConstraintValidatorTestCase
             ['AMEX', '357298508610146', CardScheme::INVALID_FORMAT_ERROR],
             ['DINERS', '31569309025904', CardScheme::INVALID_FORMAT_ERROR],
             ['DINERS', '37088894118515', CardScheme::INVALID_FORMAT_ERROR],
+            ['DINERS', '305693000000004', CardScheme::INVALID_FORMAT_ERROR], // invalid length
+            ['DINERS', '30569300000000000005', CardScheme::INVALID_FORMAT_ERROR], // invalid length
+            ['DINERS', '36227200000000000005', CardScheme::INVALID_FORMAT_ERROR], // invalid length
+            ['DINERS', '3096000000000009', CardScheme::INVALID_FORMAT_ERROR],
             ['INSTAPAYMENT', '6313440808445746', CardScheme::INVALID_FORMAT_ERROR],
             ['CHINA_UNIONPAY', '622888888888888', CardScheme::INVALID_FORMAT_ERROR],
             ['CHINA_UNIONPAY', '62288888888888888888', CardScheme::INVALID_FORMAT_ERROR],

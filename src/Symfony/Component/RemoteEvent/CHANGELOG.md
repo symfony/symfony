@@ -6,6 +6,8 @@ CHANGELOG
 
  * Add `UnhandledRemoteEventException` for consumers to report a remote event they do not handle
  * Add `RemoteEventConsumedEvent` and `RemoteEventUnhandledEvent`, dispatched by `ConsumeRemoteEventHandler` after a consumer ran
+ * Allow several consumers to handle the same remote event name; they must be idempotent, as a failing one makes Messenger retry the whole message
+ * Add the `$priority` argument to `#[AsRemoteEventConsumer]`
 
 8.2
 ---

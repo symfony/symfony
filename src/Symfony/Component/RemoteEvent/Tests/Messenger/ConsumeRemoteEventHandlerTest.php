@@ -22,6 +22,7 @@ use Symfony\Component\RemoteEvent\Messenger\ConsumeRemoteEventMessage;
 use Symfony\Component\RemoteEvent\Messenger\RemoteEventConsumedEvent;
 use Symfony\Component\RemoteEvent\Messenger\RemoteEventUnhandledEvent;
 use Symfony\Component\RemoteEvent\RemoteEvent;
+use Symfony\Component\RemoteEvent\Tests\Fixtures\TestConsumer;
 
 class ConsumeRemoteEventHandlerTest extends TestCase
 {
@@ -128,5 +129,106 @@ class ConsumeRemoteEventHandlerTest extends TestCase
         $this->expectExceptionMessage('Unable to find a consumer for message of type "github".');
 
         $handler(new ConsumeRemoteEventMessage('github', new RemoteEvent('issues', 'id', [])));
+    }
+
+    public function testTraversableConsumerIsNotIterated()
+    {
+        $consumer = new class extends TestConsumer implements \IteratorAggregate {
+            public function getIterator(): \Traversable
+            {
+                throw new \BadMethodCallException('Consumer implementing Traversable should not be iterated.');
+            }
+        };
+
+        $handler = new ConsumeRemoteEventHandler(new ServiceLocator([
+            'test' => static fn () => $consumer,
+        ]));
+
+        $event = new RemoteEvent('name', 'id', ['payload']);
+        $handler(new ConsumeRemoteEventMessage('test', $event));
+
+        $this->assertSame([$event], $consumer->events);
+    }
+
+    public function testMultipleConsumers()
+    {
+        $order = [];
+        $consumer1 = new class($order) implements ConsumerInterface {
+            public function __construct(private array &$order)
+            {
+            }
+
+            public function consume(RemoteEvent $event): void
+            {
+                $this->order[] = 'first:'.$event->getId();
+            }
+        };
+        $consumer2 = new class($order) implements ConsumerInterface {
+            public function __construct(private array &$order)
+            {
+            }
+
+            public function consume(RemoteEvent $event): void
+            {
+                $this->order[] = 'second:'.$event->getId();
+            }
+        };
+
+        $handler = new ConsumeRemoteEventHandler(new ServiceLocator([
+            'test' => static fn () => [$consumer1, $consumer2],
+        ]));
+
+        $handler(new ConsumeRemoteEventMessage('test', new RemoteEvent('name', '42', [])));
+
+        $this->assertSame(['first:42', 'second:42'], $order);
+    }
+
+    public function testEmptyConsumersIterableThrows()
+    {
+        $handler = new ConsumeRemoteEventHandler(new ServiceLocator([
+            'empty' => static fn () => [],
+        ]));
+
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('Unable to find a consumer for message of type "empty".');
+
+        $handler(new ConsumeRemoteEventMessage('empty', new RemoteEvent('name', 'id', [])));
+    }
+
+    public function testInvalidConsumerInIterableThrows()
+    {
+        $handler = new ConsumeRemoteEventHandler(new ServiceLocator([
+            'invalid' => static fn () => [new TestConsumer(), new \stdClass()],
+        ]));
+
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('The consumer "stdClass" for message of type "invalid" must implement "Symfony\Component\RemoteEvent\Consumer\ConsumerInterface".');
+
+        $handler(new ConsumeRemoteEventMessage('invalid', new RemoteEvent('name', 'id', [])));
+    }
+
+    public function testAConsumerThatDoesNotHandleTheEventDoesNotStopTheNextOnes()
+    {
+        $unhandling = new class implements ConsumerInterface {
+            public function consume(RemoteEvent $event): void
+            {
+                throw new UnhandledRemoteEventException($event);
+            }
+        };
+        $consumer = new TestConsumer();
+
+        $dispatcher = new EventDispatcher();
+        $dispatched = [];
+        foreach ([RemoteEventConsumedEvent::class, RemoteEventUnhandledEvent::class] as $class) {
+            $dispatcher->addListener($class, static function (object $event) use (&$dispatched) {
+                $dispatched[] = $event::class;
+            });
+        }
+
+        $handler = new ConsumeRemoteEventHandler(new ServiceLocator(['test' => static fn () => [$unhandling, $consumer]]), $dispatcher);
+        $handler(new ConsumeRemoteEventMessage('test', $event = new RemoteEvent('name', 'id', [])));
+
+        $this->assertSame([$event], $consumer->events);
+        $this->assertSame([RemoteEventUnhandledEvent::class, RemoteEventConsumedEvent::class], $dispatched);
     }
 }

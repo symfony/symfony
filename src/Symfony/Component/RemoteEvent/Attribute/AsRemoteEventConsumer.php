@@ -20,12 +20,14 @@ namespace Symfony\Component\RemoteEvent\Attribute;
 class AsRemoteEventConsumer
 {
     /**
-     * @param string $name The name of the remote event consumer, used to identify it when defining remote events
+     * @param string $name     The name of the remote event consumer, used to identify it when defining remote events
+     * @param int    $priority The priority of the consumer when multiple consumers handle the same remote event
      *
      * @stable-parameter-names
      */
     public function __construct(
         public string $name,
+        public int $priority = 0,
     ) {
     }
 }

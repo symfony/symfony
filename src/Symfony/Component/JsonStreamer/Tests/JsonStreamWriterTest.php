@@ -47,6 +47,7 @@ use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithDollarNamedProp
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithGenerics;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithGmpNumber;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithInheritedGenerics;
+use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithIntersection;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithInvalidGenerics;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithList;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithMixedNullableProperties;
@@ -861,6 +862,14 @@ class JsonStreamWriterTest extends TestCase
         $dummy->arrayOfDummies = ['key' => new DummyWithNameAttributes()];
 
         $this->assertWritten('{"arrayOfDummies":{"key":{"@id":1,"name":"dummy"}},"array":[]}', $dummy, Type::object(DummyWithPhpDoc::class));
+    }
+
+    public function testWriteObjectWithCollectionInIntersection()
+    {
+        $dummy = new DummyWithIntersection();
+        $dummy->dummies = new \ArrayObject([new ClassicDummy()]);
+
+        $this->assertWritten('{"dummies":[{"id":1,"name":"dummy"}]}', $dummy, Type::object(DummyWithIntersection::class));
     }
 
     public function testWriteObjectWithNullableRepeatedObjects()

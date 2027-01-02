@@ -48,6 +48,7 @@ use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithDummyAndDummies
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithGenericDummies;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithGenerics;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithGmpNumber;
+use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithIntersection;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithInvalidGenerics;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithIterable;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithNameAttributes;
@@ -695,6 +696,16 @@ class JsonStreamReaderTest extends TestCase
             $this->assertContainsOnlyInstancesOf(DummyWithNameAttributes::class, $read->arrayOfDummies);
             $this->assertArrayHasKey('key', $read->arrayOfDummies);
         }, '{"arrayOfDummies":{"key":{"@id":10,"name":"dummy"}}}', Type::object(DummyWithPhpDoc::class));
+    }
+
+    public function testReadObjectWithCollectionInIntersection()
+    {
+        $reader = JsonStreamReader::create([], $this->streamReadersDir);
+
+        $this->assertRead($reader, function (mixed $read) {
+            $this->assertInstanceOf(DummyWithIntersection::class, $read);
+            $this->assertEquals([new ClassicDummy()], iterator_to_array($read->dummies));
+        }, '{"dummies":[{"id":1,"name":"dummy"}]}', Type::object(DummyWithIntersection::class));
     }
 
     public function testReadObjectPropertyMatchingTheLegacyMissingValueMarker()

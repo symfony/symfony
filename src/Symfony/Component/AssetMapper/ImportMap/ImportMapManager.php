@@ -131,12 +131,28 @@ class ImportMapManager
 
         $newEntries = $this->requirePackages($packagesToRequire, $currentEntries);
 
-        foreach ($removedEntries as $entry) {
-            $this->cleanupPackageFiles($entry);
+        if (!$newEntries) {
+            $this->importMapConfigReader->writeEntries($currentEntries);
+            // restores the files that a removed package shared with another one
+            $this->packageDownloader->downloadPackages();
+
+            return [];
         }
 
-        $this->importMapConfigReader->writeEntries($currentEntries);
+        // the config reader gives the updated entries to the downloader, so importmap.php can be written after the packages are there
         $this->packageDownloader->downloadPackages();
+        $this->importMapConfigReader->writeEntries($currentEntries);
+
+        $usedPaths = [];
+        foreach ($currentEntries as $entry) {
+            $usedPaths[$entry->path] = true;
+        }
+
+        foreach ($removedEntries as $entry) {
+            if (!isset($usedPaths[$entry->path])) {
+                $this->cleanupPackageFiles($entry);
+            }
+        }
 
         return $newEntries;
     }

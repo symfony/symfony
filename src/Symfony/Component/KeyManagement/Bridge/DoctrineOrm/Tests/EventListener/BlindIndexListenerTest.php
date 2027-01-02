@@ -33,6 +33,9 @@ use Symfony\Component\KeyManagement\BlindIndex\Projection\Verbatim;
 use Symfony\Component\KeyManagement\BlindIndexInterface;
 use Symfony\Component\KeyManagement\Bridge\DoctrineOrm\Attribute\BlindIndexed;
 use Symfony\Component\KeyManagement\Bridge\DoctrineOrm\EventListener\BlindIndexListener;
+use Symfony\Component\KeyManagement\Bridge\DoctrineOrm\Tests\Fixtures\BlindIndexedBankAccount;
+use Symfony\Component\KeyManagement\Bridge\DoctrineOrm\Tests\Fixtures\BlindIndexedContact;
+use Symfony\Component\KeyManagement\Bridge\DoctrineOrm\Tests\Fixtures\BlindIndexedEmbeddablesEntity;
 use Symfony\Component\KeyManagement\Bridge\DoctrineOrm\Tests\Fixtures\BlindIndexedEntity;
 use Symfony\Component\KeyManagement\Bridge\DoctrineOrm\Tests\Fixtures\BlindIndexedNonNullableTargetEntity;
 use Symfony\Component\KeyManagement\Bridge\DoctrineOrm\Tests\Fixtures\BlindIndexedNonStringEntity;
@@ -47,6 +50,7 @@ class BlindIndexListenerTest extends TestCase
     private EntityManagerInterface $entityManager;
     private BlindIndexInterface $email;
     private BlindIndexInterface $domain;
+    private BlindIndexInterface $accountNumber;
 
     protected function setUp(): void
     {
@@ -55,6 +59,7 @@ class BlindIndexListenerTest extends TestCase
 
         $this->email = new BlindIndex($kms, $wrappedKey, 'email', new Email());
         $this->domain = new BlindIndex($kms, $wrappedKey, 'email-domain', new EmailDomain());
+        $this->accountNumber = new BlindIndex($kms, $wrappedKey, 'account-number', new Verbatim());
 
         $config = ORMSetup::createConfiguration(true);
         $config->setMetadataDriverImpl(new AttributeDriver([__DIR__.'/../Fixtures'], true));
@@ -66,7 +71,7 @@ class BlindIndexListenerTest extends TestCase
 
         $eventManager = new EventManager();
         $eventManager->addEventListener(Events::onFlush, new BlindIndexListener(new ServiceLocator([
-            'account-number' => static fn (): BlindIndexInterface => new BlindIndex($kms, $wrappedKey, 'account-number', new Verbatim()),
+            'account-number' => fn (): BlindIndexInterface => $this->accountNumber,
             'email' => fn (): BlindIndexInterface => $this->email,
             'email-domain' => fn (): BlindIndexInterface => $this->domain,
         ])));
@@ -74,9 +79,9 @@ class BlindIndexListenerTest extends TestCase
         $connection = DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true], $config, $eventManager);
         $this->entityManager = new EntityManager($connection, $config, $eventManager);
 
-        (new SchemaTool($this->entityManager))->createSchema(array_map(
+        (new SchemaTool($this->entityManager))->createSchema(\array_map(
             $this->entityManager->getClassMetadata(...),
-            [BlindIndexedEntity::class, BlindIndexedNonNullableTargetEntity::class, BlindIndexedNonStringEntity::class, BlindIndexedUnknownSourceEntity::class, BlindIndexedUnmappedTargetEntity::class, PlainEntity::class],
+            [BlindIndexedEmbeddablesEntity::class, BlindIndexedEntity::class, BlindIndexedNonNullableTargetEntity::class, BlindIndexedNonStringEntity::class, BlindIndexedUnknownSourceEntity::class, BlindIndexedUnmappedTargetEntity::class, PlainEntity::class],
         ));
     }
 
@@ -153,6 +158,38 @@ class BlindIndexListenerTest extends TestCase
         $this->entityManager->flush();
 
         $this->assertSame(['email' => null, 'emailIndex' => null, 'emailDomainIndex' => null], $this->row());
+    }
+
+    public function testTheTagsOfEmbeddablesAreWritten()
+    {
+        $entity = new BlindIndexedEmbeddablesEntity();
+        $entity->contact = new BlindIndexedContact();
+        $entity->contact->email = 'ada@example.org';
+        $entity->contact->bankAccount = new BlindIndexedBankAccount();
+        $entity->contact->bankAccount->number = '42';
+        $this->entityManager->persist($entity);
+        $this->entityManager->flush();
+
+        $this->assertSame($this->email->of('ada@example.org'), $entity->contact->emailIndex);
+        $this->assertSame([
+            'contact_emailIndex' => $this->email->of('ada@example.org'),
+            'contact_bankAccount_numberIndex' => $this->accountNumber->of('42'),
+            'billing_emailIndex' => null,
+            'billing_bankAccount_numberIndex' => null,
+        ], $this->embeddablesRow());
+
+        $entity->contact->email = 'bob@example.com';
+        $entity->contact->bankAccount = null;
+        $entity->billing = new BlindIndexedContact();
+        $entity->billing->email = 'billing@example.com';
+        $this->entityManager->flush();
+
+        $this->assertSame([
+            'contact_emailIndex' => $this->email->of('bob@example.com'),
+            'contact_bankAccount_numberIndex' => null,
+            'billing_emailIndex' => $this->email->of('billing@example.com'),
+            'billing_bankAccount_numberIndex' => null,
+        ], $this->embeddablesRow());
     }
 
     public function testAnEntityCarryingNoIndexIsLeftAlone()
@@ -256,5 +293,13 @@ class BlindIndexListenerTest extends TestCase
     private function row(): array
     {
         return $this->entityManager->getConnection()->fetchAssociative('SELECT email, emailIndex, emailDomainIndex FROM BlindIndexedEntity') ?: [];
+    }
+
+    /**
+     * @return array<string, string|null>
+     */
+    private function embeddablesRow(): array
+    {
+        return $this->entityManager->getConnection()->fetchAssociative('SELECT contact_emailIndex, contact_bankAccount_numberIndex, billing_emailIndex, billing_bankAccount_numberIndex FROM BlindIndexedEmbeddablesEntity') ?: [];
     }
 }

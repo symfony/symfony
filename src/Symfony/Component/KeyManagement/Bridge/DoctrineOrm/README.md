@@ -163,6 +163,9 @@ private string $emailIndex = '';
 Its second argument names the index, which is also what the tags are derived
 under, so two columns holding an address have an index each.
 
+In an embeddable, the attribute names a property of the same embeddable, and the
+tag is written in the row of every entity that embeds it.
+
 The query side is unchanged, since it has no entity to read the attribute on:
 
 ```php

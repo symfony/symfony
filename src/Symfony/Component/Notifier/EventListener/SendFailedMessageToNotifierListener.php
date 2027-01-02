@@ -13,8 +13,10 @@ namespace Symfony\Component\Notifier\EventListener;
 
 use Psr\Log\LoggerInterface;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
+use Symfony\Component\Messenger\Event\SendMessageToTransportsEvent;
 use Symfony\Component\Messenger\Event\WorkerMessageFailedEvent;
 use Symfony\Component\Messenger\Exception\HandlerFailedException;
+use Symfony\Component\Notifier\Messenger\FailureNotificationStamp;
 use Symfony\Component\Notifier\Notification\Notification;
 use Symfony\Component\Notifier\NotifierInterface;
 
@@ -25,6 +27,8 @@ use Symfony\Component\Notifier\NotifierInterface;
  */
 class SendFailedMessageToNotifierListener implements EventSubscriberInterface
 {
+    private bool $isNotifying = false;
+
     public function __construct(
         private NotifierInterface $notifier,
         private ?LoggerInterface $logger = null,
@@ -34,6 +38,11 @@ class SendFailedMessageToNotifierListener implements EventSubscriberInterface
     public function onMessageFailed(WorkerMessageFailedEvent $event): void
     {
         if ($event->willRetry()) {
+            return;
+        }
+
+        // when a channel is down, notifying that its notifications fail would never end
+        if ($event->getEnvelope()->last(FailureNotificationStamp::class)) {
             return;
         }
 
@@ -48,11 +57,21 @@ class SendFailedMessageToNotifierListener implements EventSubscriberInterface
 
         $recipients = method_exists($this->notifier, 'getAdminRecipients') ? $this->notifier->getAdminRecipients() : [];
 
+        $this->isNotifying = true;
         try {
             $this->notifier->send($notification, ...$recipients);
         } catch (\Throwable $e) {
             // the worker must still send the message to the failure transport and remove it from its own transport
             $this->logger?->error('Error thrown while sending a notification about the failure of message {class}. Error: "{error}"', ['class' => $envelope->getMessage()::class, 'error' => $e->getMessage(), 'exception' => $e]);
+        } finally {
+            $this->isNotifying = false;
+        }
+    }
+
+    public function onSendMessageToTransports(SendMessageToTransportsEvent $event): void
+    {
+        if ($this->isNotifying) {
+            $event->setEnvelope($event->getEnvelope()->with(new FailureNotificationStamp()));
         }
     }
 
@@ -60,6 +79,7 @@ class SendFailedMessageToNotifierListener implements EventSubscriberInterface
     {
         return [
             WorkerMessageFailedEvent::class => 'onMessageFailed',
+            SendMessageToTransportsEvent::class => 'onSendMessageToTransports',
         ];
     }
 }

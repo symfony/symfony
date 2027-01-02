@@ -68,13 +68,15 @@ final class PushyTransportTest extends TransportTestCase
             'to' => 'device',
             'time_to_live' => 0,
             'mutable_content' => false,
-            'data' => $messageContent,
-            'notification' => ['title' => $messageSubject],
+            'data' => ['title' => $messageSubject, 'message' => $messageContent],
+            'notification' => ['title' => $messageSubject, 'body' => $messageContent],
         ]);
 
         $client = new MockHttpClient(function (string $method, string $url, array $options = []) use (
             $expectedBody
         ): ResponseInterface {
+            $this->assertSame('POST', $method);
+            $this->assertSame('https://api.pushy.me/push?api_key=apiKey', $url);
             $this->assertSame($expectedBody, $options['body']);
 
             return new JsonMockResponse(['success' => true, 'id' => '123']);
@@ -87,6 +89,20 @@ final class PushyTransportTest extends TransportTestCase
         $sentMessage = $transport->send(new PushMessage($messageSubject, $messageContent, $options));
 
         $this->assertSame('123', $sentMessage->getMessageId());
+    }
+
+    public function testBodyOptionIsNotReplacedByTheContent()
+    {
+        $client = new MockHttpClient(function (string $method, string $url, array $options = []): ResponseInterface {
+            $body = json_decode($options['body'], true);
+
+            $this->assertSame(['title' => 'Title', 'message' => 'Content'], $body['data']);
+            $this->assertSame(['body' => 'Body', 'title' => 'Title'], $body['notification']);
+
+            return new JsonMockResponse(['success' => true, 'id' => '123']);
+        });
+
+        self::createTransport($client)->send(new PushMessage('Title', 'Content', (new PushyOptions())->to('device')->body('Body')));
     }
 
     public function testSendWithNotification()
@@ -103,13 +119,15 @@ final class PushyTransportTest extends TransportTestCase
 
         $expectedBody = json_encode([
             'to' => 'device',
-            'data' => $messageContent,
-            'notification' => ['title' => $messageSubject],
+            'data' => ['title' => $messageSubject, 'message' => $messageContent],
+            'notification' => ['title' => $messageSubject, 'body' => $messageContent],
         ]);
 
         $client = new MockHttpClient(function (string $method, string $url, array $options = []) use (
             $expectedBody
         ): ResponseInterface {
+            $this->assertSame('POST', $method);
+            $this->assertSame('https://api.pushy.me/push?api_key=apiKey', $url);
             $this->assertSame($expectedBody, $options['body']);
 
             return new JsonMockResponse(['success' => true, 'id' => '123']);

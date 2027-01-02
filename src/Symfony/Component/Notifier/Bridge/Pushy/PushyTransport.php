@@ -54,15 +54,16 @@ final class PushyTransport extends AbstractTransport
         }
 
         $options = $message->getOptions()?->toArray() ?? [];
-        $options['data'] = $message->getContent();
+        $options['data'] = ['title' => $message->getSubject(), 'message' => $message->getContent()];
         $options['notification']['title'] = $message->getSubject();
+        $options['notification']['body'] ??= $message->getContent();
         $options['to'] ??= $message->getRecipientId();
 
         if (!$options['to']) {
             throw new InvalidArgumentException(\sprintf('The "%s" transport required the "to" option to be set.', __CLASS__));
         }
 
-        $endpoint = \sprintf('https://%s?api_key=%s', $this->getEndpoint(), $this->apiKey);
+        $endpoint = \sprintf('https://%s/push?api_key=%s', $this->getEndpoint(), $this->apiKey);
         $response = $this->client->request('POST', $endpoint, [
             'headers' => [
                 'Accept' => 'application/json',

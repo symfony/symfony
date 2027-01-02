@@ -16,10 +16,14 @@ use Symfony\Component\Form\Flow\FormFlowInterface;
 use Symfony\Component\Form\FormInterface;
 use Symfony\Component\Validator\Constraint;
 use Symfony\Component\Validator\Constraints\Composite;
+use Symfony\Component\Validator\Constraints\Expression;
 use Symfony\Component\Validator\Constraints\GroupSequence;
 use Symfony\Component\Validator\Constraints\Valid;
+use Symfony\Component\Validator\Constraints\When;
 use Symfony\Component\Validator\ConstraintValidator;
+use Symfony\Component\Validator\ConstraintViolation;
 use Symfony\Component\Validator\Exception\UnexpectedTypeException;
+use Symfony\Component\Validator\Mapping\ClassMetadataInterface;
 use Symfony\Component\Validator\Validator\ContextualValidatorInterface;
 
 /**
@@ -170,7 +174,7 @@ class FormValidator extends ConstraintValidator
             $failure = $form->getTransformationFailure();
 
             if ($failure instanceof MissingConstructorArgumentsException) {
-                $this->validateEmptyArguments($form, $failure, $formConstraint);
+                $this->validateEmptyArguments($form, $failure, $validator, $formConstraint);
             } elseif ($childrenSynchronized) {
                 $clientDataAsString = \is_scalar($form->getViewData())
                     ? (string) $form->getViewData()
@@ -230,9 +234,10 @@ class FormValidator extends ConstraintValidator
      * Reports the fields whose empty data could not be passed to the constructor of the data class.
      *
      * There is no object to validate, so the constraints of the property a field is mapped to are validated against its data.
+     * The constraints of the field are validated too.
      * The violations are reported like transformation failures of the field, since its parent form is not synchronized.
      */
-    private function validateEmptyArguments(FormInterface $form, MissingConstructorArgumentsException $failure, Form $formConstraint): void
+    private function validateEmptyArguments(FormInterface $form, MissingConstructorArgumentsException $failure, ContextualValidatorInterface $validator, Form $formConstraint): void
     {
         $groups = $this->getValidationGroups($form);
 
@@ -243,7 +248,15 @@ class FormValidator extends ConstraintValidator
                 $path = \sprintf('children[%s].', $parent->getName()).$path;
             }
 
-            $violations = $groups ? $this->context->getValidator()->validatePropertyValue($failure->class, $property, $emptyForm->getData(), $groups) : [];
+            $violations = [];
+            $constraints = self::removeConstraintsReadingObject($this->getPropertyConstraints($failure->class, $property));
+
+            foreach ($groups instanceof GroupSequence ? [$groups] : (array) ($groups ?: []) as $group) {
+                array_push($violations, ...$this->context->getValidator()->validate($emptyForm->getData(), $constraints, $group));
+
+                // Validate a constraint only once for the first matching group
+                $constraints = array_filter($constraints, static fn (Constraint $constraint) => $constraint instanceof Composite || !\in_array($group, $constraint->groups, true));
+            }
 
             $this->context->setConstraint($formConstraint);
 
@@ -261,7 +274,18 @@ class FormValidator extends ConstraintValidator
                 $builder->addViolation();
             }
 
-            if (!\count($violations)) {
+            $contextViolations = $this->context->getViolations();
+            $firstViolation = $contextViolations->count();
+            $this->context->setNode($this->context->getValue(), $emptyForm, $this->context->getMetadata(), $this->context->getPropertyPath());
+            $validator->atPath($path)->validate($emptyForm, $formConstraint);
+
+            for ($i = $firstViolation; $i < $contextViolations->count(); ++$i) {
+                $violations[] = $violation = $contextViolations->get($i);
+                $contextViolations->set($i, new ConstraintViolation($violation->getMessage(), $violation->getMessageTemplate(), $violation->getParameters(), $violation->getRoot(), $violation->getPropertyPath(), $violation->getInvalidValue(), $violation->getPlural(), Form::NOT_SYNCHRONIZED_ERROR, $formConstraint, $violation));
+            }
+
+            if (!$violations) {
+                $this->context->setConstraint($formConstraint);
                 $config = $emptyForm->getConfig();
                 $viewData = $emptyForm->getViewData();
 
@@ -362,5 +386,47 @@ class FormValidator extends ConstraintValidator
 
             return false;
         });
+    }
+
+    /**
+     * @return Constraint[]
+     */
+    private function getPropertyConstraints(string $class, string $property): array
+    {
+        $constraints = [];
+        $metadata = $this->context->getValidator()->getMetadataFor($class);
+
+        if ($metadata instanceof ClassMetadataInterface) {
+            foreach ($metadata->getPropertyMetadata($property) as $propertyMetadata) {
+                $constraints = array_merge($constraints, $propertyMetadata->getConstraints());
+            }
+        }
+
+        return $constraints;
+    }
+
+    /**
+     * Removes the constraints that cannot be validated without the object that holds the value.
+     *
+     * @param Constraint[] $constraints
+     *
+     * @return Constraint[]
+     */
+    private static function removeConstraintsReadingObject(array $constraints): array
+    {
+        $remaining = [];
+
+        foreach ($constraints as $constraint) {
+            if (($constraint instanceof Expression || $constraint instanceof When) && ($constraint->expression instanceof \Closure || str_contains($constraint->expression, 'this'))) {
+                continue;
+            }
+
+            $nested = $constraint instanceof Composite ? $constraint->getNestedConstraints() : [];
+            $remainingNested = self::removeConstraintsReadingObject($nested);
+
+            $remaining = array_merge($remaining, $nested === $remainingNested ? [$constraint] : $remainingNested);
+        }
+
+        return $remaining;
     }
 }

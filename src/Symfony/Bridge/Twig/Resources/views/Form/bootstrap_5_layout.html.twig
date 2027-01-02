@@ -99,9 +99,9 @@
             {% set valid = true %}
         {% endif %}
         <div {{ block('widget_container_attributes') }}>
-            {{- form_widget(form.date, {datetime: true}) -}}
+            {{- form_widget(form.date, form.date.vars.compound ? {datetime: true} : {datetime: true, attr: {'aria-label': form.date.vars.attr['aria-label'] ?? field_label(form.date) ?? false}}) -}}
             {{- form_errors(form.date) -}}
-            {{- form_widget(form.time, {datetime: true}) -}}
+            {{- form_widget(form.time, form.time.vars.compound ? {datetime: true} : {datetime: true, attr: {'aria-label': form.time.vars.attr['aria-label'] ?? field_label(form.time) ?? false}}) -}}
             {{- form_errors(form.time) -}}
         </div>
     {%- endif -%}

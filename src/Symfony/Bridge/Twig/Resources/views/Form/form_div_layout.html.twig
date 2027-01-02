@@ -109,8 +109,8 @@
         <div {{ block('widget_container_attributes') }}>
             {{- form_errors(form.date) -}}
             {{- form_errors(form.time) -}}
-            {{- form_widget(form.date) -}}
-            {{- form_widget(form.time) -}}
+            {{- form_widget(form.date, form.date.vars.compound ? {} : {attr: {'aria-label': form.date.vars.attr['aria-label'] ?? field_label(form.date) ?? false}}) -}}
+            {{- form_widget(form.time, form.time.vars.compound ? {} : {attr: {'aria-label': form.time.vars.attr['aria-label'] ?? field_label(form.time) ?? false}}) -}}
         </div>
     {%- endif -%}
 {%- endblock datetime_widget -%}
@@ -121,9 +121,9 @@
     {%- else -%}
         <div {{ block('widget_container_attributes') }}>
             {{- date_pattern|replace({
-                '{{ year }}': form_widget(form.year),
-                '{{ month }}': form_widget(form.month),
-                '{{ day }}': form_widget(form.day),
+                '{{ year }}': form_widget(form.year, {attr: {'aria-label': form.year.vars.attr['aria-label'] ?? field_label(form.year) ?? false}}),
+                '{{ month }}': form_widget(form.month, {attr: {'aria-label': form.month.vars.attr['aria-label'] ?? field_label(form.month) ?? false}}),
+                '{{ day }}': form_widget(form.day, {attr: {'aria-label': form.day.vars.attr['aria-label'] ?? field_label(form.day) ?? false}}),
             })|raw -}}
         </div>
     {%- endif -%}
@@ -133,9 +133,11 @@
     {%- if widget == 'single_text' -%}
         {{ block('form_widget_simple') }}
     {%- else -%}
-        {%- set vars = widget == 'text' ? {attr: {size: 1}} : {} -%}
+        {%- set size = widget == 'text' ? {size: 1} : {} -%}
         <div {{ block('widget_container_attributes') }}>
-            {{ form_widget(form.hour, vars) }}{% if with_minutes %}:{{ form_widget(form.minute, vars) }}{% endif %}{% if with_seconds %}:{{ form_widget(form.second, vars) }}{% endif %}
+            {{ form_widget(form.hour, {attr: size|merge({'aria-label': form.hour.vars.attr['aria-label'] ?? field_label(form.hour) ?? false})}) }}
+            {%- if with_minutes %}:{{ form_widget(form.minute, {attr: size|merge({'aria-label': form.minute.vars.attr['aria-label'] ?? field_label(form.minute) ?? false})}) }}{% endif -%}
+            {%- if with_seconds %}:{{ form_widget(form.second, {attr: size|merge({'aria-label': form.second.vars.attr['aria-label'] ?? field_label(form.second) ?? false})}) }}{% endif %}
         </div>
     {%- endif -%}
 {%- endblock time_widget -%}
@@ -255,9 +257,10 @@
     {%- if widget == 'single_text' -%}
         {{ block('form_widget_simple') }}
     {%- else -%}
-        {%- set vars = widget == 'text' ? {attr: {size: 1}} : {} -%}
+        {%- set size = widget == 'text' ? {size: 1} : {} -%}
         <div {{ block('widget_container_attributes') }}>
-            {{ form_widget(form.year, vars) }}-{{ form_widget(form.week, vars) }}
+            {{ form_widget(form.year, {attr: size|merge({'aria-label': form.year.vars.attr['aria-label'] ?? field_label(form.year) ?? false})}) }}-
+            {{- form_widget(form.week, {attr: size|merge({'aria-label': form.week.vars.attr['aria-label'] ?? field_label(form.week) ?? false})}) }}
         </div>
     {%- endif -%}
 {%- endblock week_widget -%}

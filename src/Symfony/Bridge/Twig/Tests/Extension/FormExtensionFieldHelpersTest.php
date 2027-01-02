@@ -355,6 +355,22 @@ class FormExtensionFieldHelpersTest extends FormIntegrationTestCase
         $this->assertSame('[trans]parametrized.no[/trans]', $choicesArray[1]['label']);
     }
 
+    public function testTranslatableMessagesWhenTranslationDomainIsFalse()
+    {
+        $view = $this->factory->createNamed('name', ChoiceType::class, null, [
+            'label' => new TranslatableMessage('label'),
+            'help' => new TranslatableMessage('help'),
+            'choices' => ['foo'],
+            'choice_label' => static fn (string $choice) => new TranslatableMessage($choice),
+            'translation_domain' => false,
+            'choice_translation_domain' => false,
+        ])->createView();
+
+        $this->assertSame('[trans]label[/trans]', $this->translatorExtension->getFieldLabel($view));
+        $this->assertSame('[trans]help[/trans]', $this->translatorExtension->getFieldHelp($view));
+        $this->assertSame(['[trans]foo[/trans]' => 'foo'], iterator_to_array($this->translatorExtension->getFieldChoices($view)));
+    }
+
     #[DataProvider('providePreferredChoices')]
     public function testFieldChoicesWithPreferredChoices(array $choices, bool $duplicatePreferredChoices, array $expected)
     {

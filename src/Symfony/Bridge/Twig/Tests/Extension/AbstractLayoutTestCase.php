@@ -2774,6 +2774,57 @@ abstract class AbstractLayoutTestCase extends FormLayoutTestCase
         );
     }
 
+    public function testTranslatableMessagesWhenTranslationDomainIsFalse()
+    {
+        $view = $this->factory->createNamedBuilder('name', 'Symfony\Component\Form\Extension\Core\Type\FormType', null, ['translation_domain' => false])
+            ->add('text', TextType::class, [
+                'label' => new TranslatableMessage('label'),
+                'help' => new TranslatableMessage('help'),
+                'attr' => ['placeholder' => new TranslatableMessage('placeholder')],
+            ])
+            ->add('checkbox', 'Symfony\Component\Form\Extension\Core\Type\CheckboxType', ['label' => new TranslatableMessage('checkbox')])
+            ->add('choice', ChoiceType::class, ['placeholder' => new TranslatableMessage('choice'), 'required' => false])
+            ->add('button', 'Symfony\Component\Form\Extension\Core\Type\ButtonType', ['label' => new TranslatableMessage('button')])
+            ->getForm()
+            ->createView();
+        $html = $this->renderForm($view);
+
+        $this->assertMatchesXpath($html, '//label[@for="name_text"][.="[trans]label[/trans]"]');
+        $this->assertMatchesXpath($html, '//*[@id="name_text_help"][.="[trans]help[/trans]"]');
+        $this->assertMatchesXpath($html, '//input[@placeholder="[trans]placeholder[/trans]"]');
+        $this->assertMatchesXpath($html, '//label[contains(., "[trans]checkbox[/trans]")]');
+        $this->assertMatchesXpath($html, '//option[@value=""][.="[trans]choice[/trans]"]');
+        $this->assertMatchesXpath($html, '//button[.="[trans]button[/trans]"]');
+    }
+
+    #[TestWith([false])]
+    #[TestWith([true])]
+    public function testTranslatableChoicesWhenChoiceTranslationDomainIsFalse(bool $expanded)
+    {
+        // the "choice_translation_domain" option of EntityType is false by default
+        $form = $this->factory->createNamed('name', ChoiceType::class, null, [
+            'choices' => ['foo'],
+            'choice_label' => static fn (string $choice) => new TranslatableMessage($choice),
+            'choice_translation_domain' => false,
+            'expanded' => $expanded,
+            'placeholder' => new TranslatableMessage('bar'),
+            'required' => false,
+        ]);
+        $html = $this->renderWidget($form->createView());
+
+        $this->assertMatchesXpath($html, '//*[self::option or self::label][contains(., "[trans]foo[/trans]")]');
+        $this->assertMatchesXpath($html, '//*[self::option or self::label][contains(., "[trans]bar[/trans]")]');
+    }
+
+    public function testTranslatableMessageInAnyAttribute()
+    {
+        $form = $this->factory->createNamed('name', TextType::class, null, [
+            'attr' => ['aria-label' => new TranslatableMessage('foo'), 'data-confirm' => new TranslatableMessage('bar')],
+        ]);
+
+        $this->assertMatchesXpath($this->renderWidget($form->createView()), '//input[@aria-label="[trans]foo[/trans]"][@data-confirm="[trans]bar[/trans]"]');
+    }
+
     public function testAttributesWithTranslationParameters()
     {
         $form = $this->factory->createNamed('name', 'Symfony\Component\Form\Extension\Core\Type\TextType', null, [

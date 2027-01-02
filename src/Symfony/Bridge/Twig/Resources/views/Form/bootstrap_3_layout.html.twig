@@ -107,7 +107,7 @@
         <label{% with {attr: label_attr} %}{{ block('attributes') }}{% endwith %}>
             {#- if statement must be kept on the same line, to force the space between widget and label -#}
             {{- widget|raw }} {% if label is not same as(false) -%}
-                {%- if translation_domain is same as(false) -%}
+                {%- if translation_domain is same as(false) and label.trans is not defined -%}
                     {%- if label_html is same as(false) -%}
                         {{ label -}}
                     {%- else -%}
@@ -214,7 +214,7 @@
     {%- if help -%}
         {%- set help_attr = help_attr|merge({class: (help_attr.class|default('') ~ ' help-block')|trim}) -%}
         <span id="{{ id }}_help"{% with {attr: help_attr} %}{{ block('attributes') }}{% endwith %}>
-            {%- if translation_domain is same as(false) -%}
+            {%- if translation_domain is same as(false) and help.trans is not defined -%}
                 {%- if help_html is same as(false) -%}
                     {{- help -}}
                 {%- else -%}

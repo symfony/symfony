@@ -29,7 +29,10 @@ class StringUtil
      */
     public static function trim(string $string): string
     {
-        if (null !== $result = @preg_replace('/^[\pZ\p{Cc}\p{Cf}]+|[\pZ\p{Cc}\p{Cf}]+$/u', '', $string)) {
+        // Skip the flags of England, Scotland and Wales, which end with format characters
+        $flags = '\x{1F3F4}\x{E0067}\x{E0062}(?:\x{E0065}\x{E006E}\x{E0067}|\x{E0073}\x{E0063}\x{E0074}|\x{E0077}\x{E006C}\x{E0073})\x{E007F}(*SKIP)(*F)';
+
+        if (null !== $result = @preg_replace('/'.$flags.'|^[\pZ\p{Cc}\p{Cf}]+|[\pZ\p{Cc}\p{Cf}]+$/u', '', $string)) {
             return $result;
         }
 

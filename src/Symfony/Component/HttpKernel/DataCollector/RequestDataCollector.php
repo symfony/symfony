@@ -452,13 +452,22 @@ class RequestDataCollector extends DataCollector implements EventSubscriberInter
         if (\is_array($controller)) {
             try {
                 $r = new \ReflectionMethod($controller[0], $controller[1]);
+                $class = new \ReflectionClass($controller[0]);
 
-                return [
+                $data = [
                     'class' => \is_object($controller[0]) ? get_debug_type($controller[0]) : $controller[0],
                     'method' => $controller[1],
                     'file' => $r->getFileName(),
                     'line' => $r->getStartLine(),
                 ];
+
+                if ($r->class !== $class->name || $r->getFileName() !== $class->getFileName()) {
+                    $data['method_class'] = $r->class;
+                    $data['class_file'] = $class->getFileName();
+                    $data['class_line'] = $class->getStartLine();
+                }
+
+                return $data;
             } catch (\ReflectionException) {
                 if (\is_callable($controller)) {
                     // using __call or  __callStatic

@@ -168,12 +168,26 @@ final class TraceableCommand extends Command
     {
         if ($code instanceof InvokableCommand) {
             $r = \Closure::bind(fn () => $this->invokable, $code, InvokableCommand::class)();
+            $scope = $r->getClosureScopeClass()?->name;
+            $class = $r->isAnonymous() ? null : $r->getClosureCalledClass();
 
-            $this->invokableCommandInfo = [
-                'class' => $r->getClosureScopeClass()->name ?? \Closure::class,
+            $this->invokableCommandInfo = match (true) {
+                null === $class => ['class' => $scope ?? \Closure::class],
+                $scope !== $class->name || $r->getFileName() !== $class->getFileName() => ['class' => $class->name, 'method' => $r->name],
+                '__invoke' === $r->name => ['class' => $class->name],
+                default => ['executor' => $class->name.'::'.$r->name],
+            } + [
                 'file' => $r->getFileName(),
                 'line' => $r->getStartLine(),
             ];
+
+            if (isset($this->invokableCommandInfo['method'])) {
+                $this->invokableCommandInfo += [
+                    'method_class' => $scope,
+                    'class_file' => $class->getFileName(),
+                    'class_line' => $class->getStartLine(),
+                ];
+            }
 
             // Pass the original callable to avoid double-wrapping in Command::setCode()
             $this->command->setCode($code->getCode());

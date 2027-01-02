@@ -427,10 +427,14 @@
     {% if controller.class is defined -%}
         {%- if method|default(false) %}<span class="sf-toolbar-status sf-toolbar-redirection-method">{{ method }}</span>{% endif -%}
         {%- set link = controller.file|file_link(controller.line) %}
-        {%- if link %}<a href="{{ link }}" title="{{ controller.class }}">{% else %}<span title="{{ controller.class }}">{% endif %}
+        {%- set split = link and controller.class_file is defined and not route|default(false) %}
+        {%- if split %}<a href="{{ controller.class_file|file_link(controller.class_line) }}" title="{{ controller.class }}">{{ controller.class|abbr_class|striptags }}</a> :: {% endif %}
+        {%- if link %}<a href="{{ link }}" title="{{ split ? controller.method_class ~ '::' ~ controller.method : controller.class }}">{% else %}<span title="{{ controller.class }}">{% endif %}
 
             {%- if route|default(false) -%}
                 @{{ route }}
+            {%- elseif split -%}
+                {{- controller.method -}}
             {%- else -%}
                 {{- controller.class|abbr_class|striptags -}}
                 {{- controller.method ? ' :: ' ~ controller.method -}}

@@ -1,0 +1,43 @@
+---------------------------------------------------------------------------
+
+by chr-hertel at 2026-12-19T14:36:09Z
+
+what do you think about a drawer based solution like this?
+more work tho: https://github.com/chr-hertel/symfony/commit/f5fc8902eaf5748c4ad286fc5273b03eddff9fbe
+
+https://github.com/user-attachments/assets/400199e2-a2e0-49a9-bc27-731ad20b24dc
+
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-19T20:46:40Z
+
+I'd rather delegate this UX to https://symfony-profiler.smnandre.dev/alpha/
+
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2027-01-01T20:04:19Z
+
+Thanks for testing @phcorp, PR updated. Links and GET forms that leave the profiler now navigate the page, and the CSP check ignores the fragment.
+
+I also made the phpinfo links open in a new tab, because this page has no link back to the profiler.
+
+Would you mind running your Playwright checks again?
+
+---------------------------------------------------------------------------
+
+by phcorp at 2027-01-01T21:01:20Z
+
+I ran them again on 74d0cf433d, in Chromium 161, Firefox 162 and WebKit 27.2 with Playwright 1.66. Everything passes in all three, and the three problems I reported are fixed:
+
+- links and GET forms to the application or to another origin navigate the page, from a custom panel and from the URL in the profiler's header. Going back returns to the application with the overlay closed
+- with `frame-src 'none'`, the full-page profiler opens, also when the URL has a fragment
+
+I also checked that:
+
+- links and the search form inside the profiler stay in the overlay and add no history entry, and "Open in a new tab" follows the current panel
+- the phpinfo link opens a new tab without `window.opener`, and the overlay stays open
+- `mailto:` links and Ctrl/Cmd-clicks are left to the browser
+- Escape closes the settings modal first, then the overlay, and the focus returns to the toolbar link
+- after three `Symfony-Debug-Toolbar-Replace` responses, one click still opens one overlay with one iframe
+
+I tested with a small micro-kernel application, not with a real project.

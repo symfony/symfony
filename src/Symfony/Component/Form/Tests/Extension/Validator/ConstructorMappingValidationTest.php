@@ -11,6 +11,7 @@
 
 namespace Symfony\Component\Form\Tests\Extension\Validator;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Form\Extension\Core\Type\DateType;
 use Symfony\Component\Form\Extension\Core\Type\FormType;
@@ -20,8 +21,17 @@ use Symfony\Component\Form\FormBuilderInterface;
 use Symfony\Component\Form\FormFactoryInterface;
 use Symfony\Component\Form\FormInterface;
 use Symfony\Component\Form\Forms;
+use Symfony\Component\Form\Tests\Fixtures\ConstructorMapping\ReadonlyPerson;
 use Symfony\Component\Form\Tests\Fixtures\ConstructorMapping\ReadonlySignUp;
+use Symfony\Component\Validator\Constraints\Callback;
+use Symfony\Component\Validator\Constraints\Expression;
+use Symfony\Component\Validator\Constraints\Length;
+use Symfony\Component\Validator\Constraints\NotBlank;
+use Symfony\Component\Validator\Constraints\Sequentially;
+use Symfony\Component\Validator\Constraints\When;
+use Symfony\Component\Validator\Context\ExecutionContextInterface;
 use Symfony\Component\Validator\Validation;
+use Symfony\Component\Validator\ValidatorBuilder;
 
 class ConstructorMappingValidationTest extends TestCase
 {
@@ -96,6 +106,104 @@ class ConstructorMappingValidationTest extends TestCase
 
         $this->assertSame([], $this->getMessages($form));
         $this->assertSame(['This value is not valid.'], $this->getMessages($form->get('email')));
+    }
+
+    public function testConstraintsOfAnEmptyFieldAreReported()
+    {
+        $form = $this->factory->createBuilder(FormType::class, null, ['data_class' => ReadonlyPerson::class])
+            ->add('name', TextType::class, ['constraints' => [new NotBlank(message: 'Please enter a name.')]])
+            ->getForm();
+
+        $form->submit(['name' => '']);
+
+        $this->assertFalse($form->isValid());
+        $this->assertSame([], $this->getMessages($form));
+        $this->assertSame(['Please enter a name.'], $this->getMessages($form->get('name')));
+    }
+
+    public function testConstraintsOfAnEmptyFieldAreValidatedInTheGroupsOfTheField()
+    {
+        $form = $this->createSignUpForm(null, ['validation_groups' => ['Other']])
+            ->add('email', TextType::class, [
+                'constraints' => [new NotBlank(message: 'Please enter an email.', groups: ['Field']), new NotBlank(groups: ['Other'])],
+                'validation_groups' => ['Field'],
+            ]);
+
+        $form->submit(['email' => '', 'birthDate' => '2000-01-02']);
+
+        $this->assertSame(['Please enter an email.'], $this->getMessages($form->get('email')));
+    }
+
+    public function testConstraintsOfAnEmptyFieldCanReadTheForm()
+    {
+        $form = $this->createSignUpForm()
+            ->add('email', TextType::class, ['constraints' => [
+                new Callback(static function (?string $email, ExecutionContextInterface $context) {
+                    if (null === $email && $context->getObject()->getParent() === $context->getRoot() && $context->getRoot()->get('birthDate')->getData()) {
+                        $context->addViolation('Please enter an email with the birth date.');
+                    }
+                }),
+                new When('this.getParent().get("birthDate").getData()', new NotBlank(message: 'Please enter an email.')),
+            ]]);
+
+        $form->submit(['email' => '', 'birthDate' => '2000-01-02']);
+
+        $this->assertSame(['This value should not be blank.', 'Please enter an email with the birth date.', 'Please enter an email.'], $this->getMessages($form->get('email')));
+    }
+
+    public function testConstraintsInSeveralGroupsAreReportedOnceOnAnEmptyField()
+    {
+        $validator = Validation::createValidator();
+        $validator->getMetadataFor(ReadonlySignUp::class)->addPropertyConstraint('email', new NotBlank(message: 'Property.', groups: ['A', 'B']));
+        $this->factory = Forms::createFormFactoryBuilder()->addExtension(new ValidatorExtension($validator))->getFormFactory();
+        $form = $this->createSignUpForm(null, ['validation_groups' => ['A', 'B']])
+            ->add('email', TextType::class, ['constraints' => [new NotBlank(message: 'Field.', groups: ['A', 'B'])]]);
+
+        $form->submit(['email' => '', 'birthDate' => '2000-01-02']);
+
+        $this->assertSame(['Property.', 'Field.'], $this->getMessages($form->get('email')));
+    }
+
+    #[DataProvider('provideConstraintsReadingTheObject')]
+    public function testConstraintsReadingTheObjectAreSkippedOnAnEmptyField(array $constraints, string $message)
+    {
+        $validator = Validation::createValidator();
+        $validator->getMetadataFor(ReadonlySignUp::class)->addPropertyConstraints('email', $constraints);
+        $this->factory = Forms::createFormFactoryBuilder()->addExtension(new ValidatorExtension($validator))->getFormFactory();
+        $form = $this->createSignUpForm();
+
+        $form->submit(['email' => '', 'birthDate' => '2000-01-02']);
+
+        $this->assertFalse($form->isValid());
+        $this->assertSame([], $this->getMessages($form));
+        $this->assertSame([$message], $this->getMessages($form->get('email')));
+    }
+
+    public static function provideConstraintsReadingTheObject(): iterable
+    {
+        $expression = new Expression('this.birthDate.format("Y") != value', 'Invalid email.');
+
+        yield 'Expression' => [[$expression], 'This value is not valid.'];
+        yield 'Expression on the value' => [[new Expression('value != null', 'Please enter an email.')], 'Please enter an email.'];
+        yield 'When' => [[new NotBlank(), new When('this.birthDate.format("Y") < 2000', new Length(min: 5))], 'This value should not be blank.'];
+        yield 'When with a closure' => [[new When(static fn (ReadonlySignUp $signUp) => '2000' > $signUp->birthDate->format('Y'), new NotBlank())], 'This value is not valid.'];
+        yield 'nested Expression' => [[new Sequentially([new Length(min: 5), $expression])], 'This value is not valid.'];
+        yield 'Expression nested after a violated constraint' => [[new Sequentially([new NotBlank(), $expression])], 'This value should not be blank.'];
+    }
+
+    public function testEmptyFieldWithoutConstraintsIsReportedWhenTheExistenceOfPropertyMetadataIsChecked()
+    {
+        if (!method_exists(ValidatorBuilder::class, 'enablePropertyMetadataExistenceCheck')) {
+            $this->markTestSkipped('This test requires symfony/validator 8.1 or higher.');
+        }
+
+        $validator = Validation::createValidatorBuilder()->enableAttributeMapping()->enablePropertyMetadataExistenceCheck()->getValidator();
+        $this->factory = Forms::createFormFactoryBuilder()->addExtension(new ValidatorExtension($validator))->getFormFactory();
+        $form = $this->createSignUpForm();
+
+        $form->submit(['email' => 'fabien@example.com', 'birthDate' => '']);
+
+        $this->assertSame(['Please enter a valid date.'], $this->getMessages($form->get('birthDate')));
     }
 
     public function testUnsynchronizedFieldOfAFormInheritingDataIsReported()

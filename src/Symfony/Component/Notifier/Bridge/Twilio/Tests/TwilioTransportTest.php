@@ -16,6 +16,7 @@ use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
 use Symfony\Component\Notifier\Bridge\Twilio\TwilioTransport;
 use Symfony\Component\Notifier\Exception\InvalidArgumentException;
+use Symfony\Component\Notifier\Exception\TransportException;
 use Symfony\Component\Notifier\Message\ChatMessage;
 use Symfony\Component\Notifier\Message\SmsMessage;
 use Symfony\Component\Notifier\Test\TransportTestCase;
@@ -150,5 +151,15 @@ final class TwilioTransportTest extends TransportTestCase
         yield ['whatsapp:+1123456789123'];
         yield ['whatsapp:+11234567891234'];
         yield ['whatsapp:+112345678912345'];
+    }
+
+    public function testSendWithErrorResponseThatIsNotJson()
+    {
+        $transport = self::createTransport(new MockHttpClient(new MockResponse('<h1>Bad gateway</h1>', ['http_code' => 502])), '+33612345678');
+
+        $this->expectException(TransportException::class);
+        $this->expectExceptionMessage('Unable to send the SMS: <h1>Bad gateway</h1>');
+
+        $transport->send(new SmsMessage('+33611223344', 'Hello!'));
     }
 }

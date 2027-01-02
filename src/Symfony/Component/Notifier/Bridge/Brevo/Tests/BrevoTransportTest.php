@@ -81,6 +81,16 @@ final class BrevoTransportTest extends TransportTestCase
         $this->assertSame('1511882900176220', $sentMessage->getMessageId());
     }
 
+    public function testSendWithErrorResponseThatIsNotJson()
+    {
+        $transport = self::createTransport(new MockHttpClient(new MockResponse('<h1>Bad gateway</h1>', ['http_code' => 502])));
+
+        $this->expectException(TransportException::class);
+        $this->expectExceptionMessage('Unable to send the SMS: <h1>Bad gateway</h1>');
+
+        $transport->send(new SmsMessage('0611223344', 'Hello!'));
+    }
+
     #[TestWith(['Señor [Müller], it costs 5 €', [], false])]
     #[TestWith(['Votre commande est prête', [], false])]
     #[TestWith(['Zażółć gęślą jaźń', [], true])]

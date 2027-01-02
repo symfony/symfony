@@ -18,6 +18,7 @@ use Symfony\Component\Notifier\Message\MessageInterface;
 use Symfony\Component\Notifier\Message\SentMessage;
 use Symfony\Component\Notifier\Transport\AbstractTransport;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
+use Symfony\Contracts\HttpClient\Exception\DecodingExceptionInterface;
 use Symfony\Contracts\HttpClient\Exception\TransportExceptionInterface;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 
@@ -73,9 +74,13 @@ final class MattermostTransport extends AbstractTransport
         }
 
         if (201 !== $statusCode) {
-            $result = $response->toArray(false);
+            try {
+                $result = $response->toArray(false);
+            } catch (DecodingExceptionInterface) {
+                $result = [];
+            }
 
-            throw new TransportException(\sprintf('Unable to post the Mattermost message: %s (%s).', $result['message'], $result['id']), $response);
+            throw new TransportException(\sprintf('Unable to post the Mattermost message: %s (%s).', $result['message'] ?? $response->getContent(false), $result['id'] ?? $statusCode), $response);
         }
 
         $success = $response->toArray(false);

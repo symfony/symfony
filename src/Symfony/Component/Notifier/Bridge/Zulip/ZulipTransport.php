@@ -19,6 +19,7 @@ use Symfony\Component\Notifier\Message\MessageInterface;
 use Symfony\Component\Notifier\Message\SentMessage;
 use Symfony\Component\Notifier\Transport\AbstractTransport;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
+use Symfony\Contracts\HttpClient\Exception\DecodingExceptionInterface;
 use Symfony\Contracts\HttpClient\Exception\TransportExceptionInterface;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 
@@ -85,9 +86,13 @@ final class ZulipTransport extends AbstractTransport
         }
 
         if (200 !== $statusCode) {
-            $result = $response->toArray(false);
+            try {
+                $result = $response->toArray(false);
+            } catch (DecodingExceptionInterface) {
+                $result = [];
+            }
 
-            throw new TransportException(\sprintf('Unable to post the Zulip message: "%s" (%s).', $result['msg'], $result['code']), $response);
+            throw new TransportException(\sprintf('Unable to post the Zulip message: "%s" (%s).', $result['msg'] ?? $response->getContent(false), $result['code'] ?? $statusCode), $response);
         }
 
         $success = $response->toArray(false);

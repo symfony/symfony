@@ -17,6 +17,7 @@ use Symfony\Component\Workflow\Definition;
 use Symfony\Component\Workflow\MarkingStore\MethodMarkingStore;
 use Symfony\Component\Workflow\Metadata\InMemoryMetadataStore;
 use Symfony\Component\Workflow\Registry;
+use Symfony\Component\Workflow\StateMachine;
 use Symfony\Component\Workflow\SupportStrategy\InstanceOfSupportStrategy;
 use Symfony\Component\Workflow\Transition;
 use Symfony\Component\Workflow\TransitionBlockerList;
@@ -108,6 +109,21 @@ class WorkflowExtensionTest extends TestCase
         $this->assertNull($this->extension->getMetadata($subject, 'not found', $this->t1));
     }
 
+    public function testPlacesCanBeEnumCases()
+    {
+        $metadataStore = new InMemoryMetadataStore([], ['pending' => ['title' => 'pending title'], 'approved' => ['title' => 'approved title']]);
+        $definition = new Definition(['pending', 'approved'], [new Transition('approve', 'pending', 'approved')], null, $metadataStore);
+        $registry = new Registry();
+        $registry->addWorkflow(new StateMachine($definition, new MethodMarkingStore(true, 'status')), new InstanceOfSupportStrategy(ModeratedSubject::class));
+        $extension = new WorkflowExtension($registry);
+        $subject = new ModeratedSubject();
+
+        $this->assertTrue($extension->hasMarkedPlace($subject, ModerationStatus::Pending));
+        $this->assertFalse($extension->hasMarkedPlace($subject, ModerationStatus::Approved));
+        $this->assertSame('pending title', $extension->getMetadata($subject, 'title', $subject->status));
+        $this->assertSame('approved title', $extension->getMetadata($subject, 'title', ModerationStatus::Approved));
+    }
+
     public function testbuildTransitionBlockerList()
     {
         $subject = new Subject();
@@ -136,4 +152,15 @@ final class Subject
     {
         $this->marking = $marking;
     }
+}
+
+final class ModeratedSubject
+{
+    public ModerationStatus $status = ModerationStatus::Pending;
+}
+
+enum ModerationStatus: string
+{
+    case Pending = 'pending';
+    case Approved = 'approved';
 }

@@ -35,9 +35,9 @@ trait EventNameTrait
      *
      * @throws InvalidArgumentException If $placeName is provided without $workflowName
      */
-    private static function getNameForPlace(?string $workflowName, ?string $placeName): string
+    private static function getNameForPlace(?string $workflowName, \BackedEnum|string|null $placeName): string
     {
-        return self::computeName($workflowName, $placeName);
+        return self::computeName($workflowName, $placeName instanceof \BackedEnum ? $placeName->value : $placeName);
     }
 
     private static function computeName(?string $workflowName, ?string $transitionOrPlaceName): string

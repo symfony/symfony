@@ -18,7 +18,7 @@ namespace Symfony\Component\Workflow\Attribute;
  */
 trait BuildEventNameTrait
 {
-    private static function buildEventName(string $keyword, string $argument, ?string $workflow = null, ?string $node = null): string
+    private static function buildEventName(string $keyword, string $argument, ?string $workflow = null, \BackedEnum|string|null $node = null): string
     {
         if (null === $workflow) {
             if (null === $node) {
@@ -33,6 +33,6 @@ trait BuildEventNameTrait
             return \sprintf('workflow.%s.%s', $workflow, $keyword);
         }
 
-        return \sprintf('workflow.%s.%s.%s', $workflow, $keyword, $node);
+        return \sprintf('workflow.%s.%s.%s', $workflow, $keyword, $node instanceof \BackedEnum ? $node->value : $node);
     }
 }

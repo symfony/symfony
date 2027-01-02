@@ -1,6 +1,11 @@
 CHANGELOG
 =========
 
+8.3
+---
+
+ * Accept enum cases as places in the `#[AsEnterListener]`, `#[AsEnteredListener]` and `#[AsLeaveListener]` attributes, and in `EnterEvent::getName()`, `EnteredEvent::getName()` and `LeaveEvent::getName()`
+
 8.2
 ---
 

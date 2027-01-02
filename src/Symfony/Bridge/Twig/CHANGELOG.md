@@ -11,6 +11,7 @@ CHANGELOG
  * Add default blocks for the `FormFlow` navigator and buttons to all form themes
  * Add the `form_flow_stepper()` function to render the steps of a `FormFlow`
  * Add the `junit` format to the `lint:twig` command
+ * Accept enum cases as places in the `workflow_has_marked_place()` and `workflow_metadata()` functions
 
 8.2
 ---

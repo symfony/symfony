@@ -12,6 +12,7 @@
 namespace Symfony\Component\Workflow\Tests\Event;
 
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Workflow\Event\AnnounceEvent;
 use Symfony\Component\Workflow\Event\CompletedEvent;
@@ -20,6 +21,7 @@ use Symfony\Component\Workflow\Event\EnterEvent;
 use Symfony\Component\Workflow\Event\GuardEvent;
 use Symfony\Component\Workflow\Event\LeaveEvent;
 use Symfony\Component\Workflow\Event\TransitionEvent;
+use Symfony\Component\Workflow\Tests\Fixtures\Places;
 
 class EventNameTraitTest extends TestCase
 {
@@ -62,6 +64,14 @@ class EventNameTraitTest extends TestCase
         yield [TransitionEvent::class, null, null, 'workflow.transition'];
         yield [TransitionEvent::class, 'post', null, 'workflow.post.transition'];
         yield [TransitionEvent::class, 'post', 'publish', 'workflow.post.transition.publish'];
+    }
+
+    #[TestWith([EnteredEvent::class, 'workflow.post.entered.a'])]
+    #[TestWith([EnterEvent::class, 'workflow.post.enter.a'])]
+    #[TestWith([LeaveEvent::class, 'workflow.post.leave.a'])]
+    public function testPlaceCanBeAnEnumCase(string $class, string $expected)
+    {
+        $this->assertSame($expected, $class::getName('post', Places::A));
     }
 
     public function testInvalidArgumentExceptionIsThrownIfWorkflowNameIsMissing()

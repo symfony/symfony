@@ -25,7 +25,7 @@ final class AsLeaveListener extends AsEventListener
 
     /**
      * @param string|null              $workflow   The name of the workflow to listen to; defaults to the workflow of the class when it uses the AsWorkflow attribute
-     * @param string|null              $place      The place name to which the listener listens to
+     * @param \BackedEnum|string|null  $place      The place name to which the listener listens to
      * @param string|null              $method     The method to run when the listened event is triggered
      * @param int|null                 $priority   The priority of this listener; null lets "before"/"after" decide it, else they only reorder within that priority
      * @param string|null              $dispatcher The service id of the event dispatcher to listen to
@@ -36,7 +36,7 @@ final class AsLeaveListener extends AsEventListener
      */
     public function __construct(
         ?string $workflow = null,
-        ?string $place = null,
+        \BackedEnum|string|null $place = null,
         ?string $method = null,
         ?int $priority = null,
         ?string $dispatcher = null,

@@ -224,6 +224,8 @@ class FilesystemTagAwareAdapter extends AbstractTagAwareAdapter implements Prune
             $tagFolder = $this->getTagFolder($tagId);
             foreach ($idList as $id) {
                 @unlink($this->getFile($id, false, $tagFolder));
+                // Items that were saved again after their deletion just lost this link, delete them too
+                @unlink($this->getFile($id));
             }
         }
 

@@ -11,6 +11,7 @@ CHANGELOG
  * Show the prototype of collections in the Form panel
  * Add an "Inbound Webhooks" panel
  * Open the profiler in an iframe overlay from the web debug toolbar
+ * Link the controller or command class to its own file when its method is defined in a parent class or a trait
 
 8.2
 ---

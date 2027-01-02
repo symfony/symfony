@@ -36,7 +36,9 @@ use Symfony\Component\HttpKernel\HttpKernelInterface;
 use Symfony\Component\HttpKernel\KernelEvents;
 use Symfony\Component\HttpKernel\Profiler\Profiler;
 use Symfony\Component\HttpKernel\Profiler\ProfilerStorageInterface;
+use Symfony\Component\HttpKernel\Tests\Fixtures\DataCollector\ChildController;
 use Symfony\Component\HttpKernel\Tests\Fixtures\DataCollector\DummyController;
+use Symfony\Component\HttpKernel\Tests\Fixtures\DataCollector\ParentController;
 
 class RequestDataCollectorTest extends TestCase
 {
@@ -104,6 +106,11 @@ class RequestDataCollectorTest extends TestCase
         $r2 = new \ReflectionMethod($controller, 'staticControllerMethod');
         $r3 = new \ReflectionClass($controller);
 
+        $childController = new ChildController();
+        $r4 = new \ReflectionClass($childController);
+        $r5 = new \ReflectionMethod($childController, 'parentMethod');
+        $r6 = new \ReflectionMethod($childController, 'traitMethod');
+
         // test name, callable, expected
         return [
             [
@@ -169,6 +176,48 @@ class RequestDataCollectorTest extends TestCase
                     'method' => 'staticControllerMethod',
                     'file' => $r2->getFileName(),
                     'line' => $r2->getStartLine(),
+                ],
+            ],
+
+            [
+                'Callable with method defined in a parent class',
+                [$childController, 'regularCallable'],
+                [
+                    'class' => ChildController::class,
+                    'method' => 'regularCallable',
+                    'file' => $r1->getFileName(),
+                    'line' => $r1->getStartLine(),
+                    'method_class' => DummyController::class,
+                    'class_file' => $r4->getFileName(),
+                    'class_line' => $r4->getStartLine(),
+                ],
+            ],
+
+            [
+                'Callable with method defined in a parent class of the same file',
+                [$childController, 'parentMethod'],
+                [
+                    'class' => ChildController::class,
+                    'method' => 'parentMethod',
+                    'file' => $r4->getFileName(),
+                    'line' => $r5->getStartLine(),
+                    'method_class' => ParentController::class,
+                    'class_file' => $r4->getFileName(),
+                    'class_line' => $r4->getStartLine(),
+                ],
+            ],
+
+            [
+                'Callable with method defined in a trait',
+                [$childController, 'traitMethod'],
+                [
+                    'class' => ChildController::class,
+                    'method' => 'traitMethod',
+                    'file' => $r6->getFileName(),
+                    'line' => $r6->getStartLine(),
+                    'method_class' => ChildController::class,
+                    'class_file' => $r4->getFileName(),
+                    'class_line' => $r4->getStartLine(),
                 ],
             ],
 

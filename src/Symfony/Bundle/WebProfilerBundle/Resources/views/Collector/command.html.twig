@@ -10,8 +10,12 @@
 {% block panel %}
     <h2>
         {% set command = collector.command %}
-        <a href="{{ command.file|file_link(command.line) }}">
-            {% if command.executor is defined %}
+        {% set split = command.class_file is defined %}
+        {% if split %}<a href="{{ command.class_file|file_link(command.class_line) }}">{{ command.class|abbr_class }}</a>::{% endif -%}
+        <a href="{{ command.file|file_link(command.line) }}"{% if split %} title="{{ command.method_class }}::{{ command.method }}()"{% endif %}>
+            {%- if split -%}
+                {{ command.method }}()
+            {%- elseif command.executor is defined %}
                 {{ command.executor|abbr_method }}
             {% else %}
                 {{ command.class|abbr_class }}

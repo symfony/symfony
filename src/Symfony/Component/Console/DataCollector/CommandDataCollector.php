@@ -90,8 +90,12 @@ final class CommandDataCollector extends DataCollector
      * @return array{
      *     class?: class-string,
      *     executor?: string,
+     *     method?: string,
      *     file: string,
      *     line: int,
+     *     method_class?: class-string,
+     *     class_file?: string,
+     *     class_line?: int,
      * }
      */
     public function getCommand(): array
@@ -104,6 +108,20 @@ final class CommandDataCollector extends DataCollector
         $r = new \ReflectionMethod($class, 'execute');
 
         if (Command::class !== $r->getDeclaringClass()) {
+            $command = new \ReflectionClass($class);
+
+            if ($r->class !== $class || $r->getFileName() !== $command->getFileName()) {
+                return [
+                    'class' => $class,
+                    'method' => $r->name,
+                    'file' => $r->getFileName(),
+                    'line' => $r->getStartLine(),
+                    'method_class' => $r->class,
+                    'class_file' => $command->getFileName(),
+                    'class_line' => $command->getStartLine(),
+                ];
+            }
+
             return [
                 'executor' => $class.'::'.$r->name,
                 'file' => $r->getFileName(),

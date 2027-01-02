@@ -11,6 +11,7 @@
 
 namespace Symfony\Component\Messenger\Bridge\AmazonSqs\Transport;
 
+use AsyncAws\Core\Exception\Exception as AsyncAwsException;
 use AsyncAws\Core\Result;
 use AsyncAws\Core\Waiter;
 use AsyncAws\Sqs\Enum\MessageSystemAttributeName;
@@ -397,11 +398,15 @@ class Connection
             $visibilityTimeout = $seconds + self::KEEPALIVE_GRACE_PERIOD;
         }
 
-        $this->holdSignals(fn () => $this->client->changeMessageVisibility([
-            'QueueUrl' => $this->getQueueUrl(),
-            'ReceiptHandle' => $id,
-            'VisibilityTimeout' => $visibilityTimeout,
-        ]));
+        $this->holdSignals(function () use ($id, $visibilityTimeout) {
+            $this->client->changeMessageVisibility([
+                'QueueUrl' => $this->getQueueUrl(),
+                'ReceiptHandle' => $id,
+                'VisibilityTimeout' => $visibilityTimeout,
+            ]);
+
+            $this->limitBufferLifetime($visibilityTimeout);
+        });
     }
 
     public function getMessageCount(): int
@@ -518,6 +523,40 @@ class Connection
     private static function isFifoQueue(string $queueName): bool
     {
         return str_ends_with($queueName, self::AWS_SQS_FIFO_SUFFIX);
+    }
+
+    /**
+     * Gives the buffered messages a known timeout when the transport doesn't configure any.
+     *
+     * This timeout isn't renewed, so that other workers can take these messages while this one is busy.
+     */
+    private function limitBufferLifetime(int $visibilityTimeout): void
+    {
+        // shorter than the timeout, so that the first keepalive of a message taken at the last moment comes in time
+        $newExpiresAt = microtime(true) + self::KEEPALIVE_GRACE_PERIOD;
+
+        $results = [];
+        foreach ($this->buffer as $i => [$expiresAt, $message]) {
+            if (null === $expiresAt) {
+                $results[$i] = $this->client->changeMessageVisibility([
+                    'QueueUrl' => $this->getQueueUrl(),
+                    'ReceiptHandle' => $message['id'],
+                    'VisibilityTimeout' => $visibilityTimeout,
+                ]);
+            }
+        }
+
+        foreach ($results as $i => $result) {
+            try {
+                $result->resolve();
+                $this->buffer[$i][0] = $newExpiresAt;
+            } catch (AsyncAwsException) {
+                // the message may already be visible to other consumers, so leave it to them
+                unset($this->buffer[$i]);
+            }
+        }
+
+        $this->buffer = array_values($this->buffer);
     }
 
     /**

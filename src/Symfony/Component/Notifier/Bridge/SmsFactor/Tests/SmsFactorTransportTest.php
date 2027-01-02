@@ -13,6 +13,7 @@ namespace Symfony\Component\Notifier\Bridge\SmsFactor\Tests;
 
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\JsonMockResponse;
+use Symfony\Component\HttpClient\Response\MockResponse;
 use Symfony\Component\Notifier\Bridge\SmsFactor\SmsFactorPushType;
 use Symfony\Component\Notifier\Bridge\SmsFactor\SmsFactorTransport;
 use Symfony\Component\Notifier\Exception\TransportException;
@@ -84,5 +85,15 @@ final class SmsFactorTransportTest extends TransportTestCase
         self::createTransport($client)->send(new SmsMessage('+33612345678', '0'));
 
         $this->assertSame('0', $query['text'] ?? null);
+    }
+
+    public function testSendWithErrorResponseThatIsNotJson()
+    {
+        $transport = self::createTransport(new MockHttpClient(new MockResponse('<h1>Bad gateway</h1>', ['http_code' => 502])));
+
+        $this->expectException(TransportException::class);
+        $this->expectExceptionMessage('Unable to send the SMS: <h1>Bad gateway</h1>');
+
+        $transport->send(new SmsMessage('+33611223344', 'Hello World!'));
     }
 }

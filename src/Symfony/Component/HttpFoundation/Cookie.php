@@ -76,10 +76,10 @@ class Cookie
 
                 if (is_numeric($attributeValue)) {
                     $attributeValue = self::expiresTimestamp($attributeValue);
-                } elseif (false === $attributeValue = strtotime($attributeValue)) {
+                } elseif ('' === trim($attributeValue) || !$date = date_create_immutable($attributeValue, new \DateTimeZone('UTC'))) {
                     continue;
                 } else {
-                    $attributeValue = max(1, $attributeValue);
+                    $attributeValue = max(1, self::expiresTimestamp($date));
                 }
             } elseif ('max-age' === $attributeName) {
                 if (!preg_match('/^-?\d+$/D', $attributeValue)) {
@@ -156,6 +156,10 @@ class Cookie
             throw new \InvalidArgumentException('The cookie name cannot be empty.');
         }
 
+        if ($raw) {
+            self::validateRawValue($name, $value);
+        }
+
         self::validateAttribute('path', $path);
         self::validateAttribute('domain', $domain);
 
@@ -169,6 +173,10 @@ class Cookie
      */
     public function withValue(?string $value): static
     {
+        if ($this->raw) {
+            self::validateRawValue($this->name, $value);
+        }
+
         $cookie = clone $this;
         $cookie->value = $value;
 
@@ -273,6 +281,10 @@ class Cookie
     {
         if ($raw && false !== strpbrk($this->name, self::RESERVED_CHARS_LIST)) {
             throw new \InvalidArgumentException(\sprintf('The cookie name "%s" contains invalid characters.', $this->name));
+        }
+
+        if ($raw) {
+            self::validateRawValue($this->name, $this->value);
         }
 
         $cookie = clone $this;
@@ -469,5 +481,15 @@ class Cookie
     public function setSecureDefault(bool $default): void
     {
         $this->secureDefault = $default;
+    }
+
+    /**
+     * Rejects the semicolon, which ends the value and starts an attribute.
+     */
+    private static function validateRawValue(string $name, ?string $value): void
+    {
+        if (str_contains($value ?? '', ';')) {
+            throw new \InvalidArgumentException(\sprintf('The raw value of the cookie "%s" contains invalid characters.', $name));
+        }
     }
 }

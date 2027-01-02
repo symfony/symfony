@@ -18,6 +18,7 @@ use Symfony\Component\Notifier\Message\MessageInterface;
 use Symfony\Component\Notifier\Message\SentMessage;
 use Symfony\Component\Notifier\Transport\AbstractTransport;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
+use Symfony\Contracts\HttpClient\Exception\DecodingExceptionInterface;
 use Symfony\Contracts\HttpClient\Exception\TransportExceptionInterface;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 
@@ -69,7 +70,11 @@ final class LineBotTransport extends AbstractTransport
         if (200 !== $statusCode) {
             $originalContent = $message->getSubject();
 
-            $result = $response->toArray(false) ?: ['message' => ''];
+            try {
+                $result = $response->toArray(false);
+            } catch (DecodingExceptionInterface) {
+                $result = ['message' => $response->getContent(false)];
+            }
             if (!isset($result['message']) || !\is_string($result['message'])) {
                 $result['message'] = '';
             }

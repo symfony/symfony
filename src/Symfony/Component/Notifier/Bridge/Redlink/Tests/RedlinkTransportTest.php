@@ -13,6 +13,7 @@ namespace Symfony\Component\Notifier\Bridge\Redlink\Tests;
 
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\JsonMockResponse;
+use Symfony\Component\HttpClient\Response\MockResponse;
 use Symfony\Component\Notifier\Bridge\Redlink\RedlinkOptions;
 use Symfony\Component\Notifier\Bridge\Redlink\RedlinkTransport;
 use Symfony\Component\Notifier\Exception\TransportException;
@@ -69,5 +70,15 @@ final class RedlinkTransportTest extends TransportTestCase
     public function testMessageWithForeignOptionsIsNotSupported()
     {
         $this->assertFalse(self::createTransport()->supports(new SmsMessage('+48123123123', 'Summary', '', new TestOptions())));
+    }
+
+    public function testSendWithErrorResponseThatIsNotJson()
+    {
+        $transport = self::createTransport(new MockHttpClient(new MockResponse('<h1>Bad gateway</h1>', ['http_code' => 502])));
+
+        $this->expectException(TransportException::class);
+        $this->expectExceptionMessage('Unable to send the SMS: "<h1>Bad gateway</h1>". UniqId: ().');
+
+        $transport->send(new SmsMessage('+48123123123', 'Summary'));
     }
 }

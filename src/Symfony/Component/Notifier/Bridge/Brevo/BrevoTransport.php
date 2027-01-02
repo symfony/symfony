@@ -19,6 +19,7 @@ use Symfony\Component\Notifier\Message\SentMessage;
 use Symfony\Component\Notifier\Message\SmsMessage;
 use Symfony\Component\Notifier\Transport\AbstractTransport;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
+use Symfony\Contracts\HttpClient\Exception\DecodingExceptionInterface;
 use Symfony\Contracts\HttpClient\Exception\TransportExceptionInterface;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 
@@ -28,6 +29,9 @@ use Symfony\Contracts\HttpClient\HttpClientInterface;
 final class BrevoTransport extends AbstractTransport
 {
     protected const HOST = 'api.brevo.com';
+
+    // The GSM alphabet, and the letters that Brevo replaces with their plain version
+    private const NON_UNICODE_TEXT = '/^[\n\f\r -_a-~¡£¤¥§¿ÄÅÆÇÉÑÖØÜßàäåæèéìñòöøùüΓΔΘΛΞΠΣΦΨΩ€ÀÂÈÊËÎÏÔŒÙÛŸâçêëîïôœûÿ]*$/Du';
 
     public function __construct(
         #[\SensitiveParameter] private readonly string $apiKey,
@@ -66,6 +70,8 @@ final class BrevoTransport extends AbstractTransport
             'sender' => $sender,
             'recipient' => $message->getPhone(),
             'content' => $message->getSubject(),
+            // By default, other characters like emojis or Cyrillic letters are lost
+            'unicodeEnabled' => $options['unicodeEnabled'] ?? !preg_match(self::NON_UNICODE_TEXT, $message->getSubject()),
         ];
         if (isset($options['webUrl'])) {
             $body['webUrl'] = $options['webUrl'];
@@ -91,7 +97,11 @@ final class BrevoTransport extends AbstractTransport
         }
 
         if (201 !== $statusCode) {
-            $error = $response->toArray(false);
+            try {
+                $error = $response->toArray(false);
+            } catch (DecodingExceptionInterface) {
+                $error = [];
+            }
 
             throw new TransportException('Unable to send the SMS: '.($error['message'] ?? $response->getContent(false)), $response);
         }

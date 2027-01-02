@@ -52,7 +52,7 @@
             </trans-unit>
             <trans-unit id="13">
                 <source>This value is not a valid email address.</source>
-                <target>Bu değer geçerli bir e-mail adresi değildir.</target>
+                <target>Bu değer geçerli bir e-posta adresi değildir.</target>
             </trans-unit>
             <trans-unit id="14">
                 <source>The file could not be found.</source>
@@ -456,7 +456,7 @@
             </trans-unit>
             <trans-unit id="117">
                 <source>This value is not a valid week.</source>
-                <target>Bu değer geçerli hafta değildir.</target>
+                <target>Bu değer geçerli bir hafta değildir.</target>
             </trans-unit>
             <trans-unit id="118">
                 <source>This value should not be before week "{{ min }}".</source>

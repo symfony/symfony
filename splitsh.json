@@ -194,6 +194,7 @@
         "twitter-notifier": "src/Symfony/Component/Notifier/Bridge/Twitter",
         "unifonic-notifier": "src/Symfony/Component/Notifier/Bridge/Unifonic",
         "vonage-notifier": "src/Symfony/Component/Notifier/Bridge/Vonage",
+        "wayvz-notifier": "src/Symfony/Component/Notifier/Bridge/Wayvz",
         "whats-app-notifier": "src/Symfony/Component/Notifier/Bridge/WhatsApp",
         "yunpian-notifier": "src/Symfony/Component/Notifier/Bridge/Yunpian",
         "zendesk-notifier": "src/Symfony/Component/Notifier/Bridge/Zendesk",

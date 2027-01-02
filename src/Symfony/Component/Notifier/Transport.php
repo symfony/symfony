@@ -116,6 +116,7 @@ final class Transport
         Bridge\Twitter\TwitterTransportFactory::class,
         Bridge\Unifonic\UnifonicTransportFactory::class,
         Bridge\Vonage\VonageTransportFactory::class,
+        Bridge\Wayvz\WayvzTransportFactory::class,
         Bridge\WhatsApp\WhatsAppTransportFactory::class,
         Bridge\Yunpian\YunpianTransportFactory::class,
         Bridge\Zendesk\ZendeskTransportFactory::class,

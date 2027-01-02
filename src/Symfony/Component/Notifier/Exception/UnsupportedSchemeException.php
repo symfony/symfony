@@ -392,6 +392,10 @@ class UnsupportedSchemeException extends LogicException
             'class' => Bridge\Vonage\VonageTransportFactory::class,
             'package' => 'symfony/vonage-notifier',
         ],
+        'wayvz' => [
+            'class' => Bridge\Wayvz\WayvzTransportFactory::class,
+            'package' => 'symfony/wayvz-notifier',
+        ],
         'whatsapp' => [
             'class' => Bridge\WhatsApp\WhatsAppTransportFactory::class,
             'package' => 'symfony/whats-app-notifier',

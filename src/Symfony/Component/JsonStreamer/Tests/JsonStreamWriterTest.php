@@ -701,6 +701,45 @@ class JsonStreamWriterTest extends TestCase
         $this->assertWritten('{"name":"Alice","displayName":"ALICE"}', new DummyWithVirtualPropertiesSharingStreamedName(), Type::object(DummyWithVirtualPropertiesSharingStreamedName::class));
     }
 
+    public function testWriteArrayShapeWithDifferentTypes()
+    {
+        $dummy = new DummyWithNameAttributes();
+        $dummy->id = 10;
+        $dummy->name = 'dummy name';
+
+        $this->assertWritten(
+            '{"dummy":{"@id":10,"name":"dummy name"},"date":"2024-11-20T00:00:00+00:00","extra":{"foo":"bar"},"scores":{}}',
+            ['dummy' => $dummy, 'date' => new \DateTimeImmutable('2024-11-20T00:00:00+00:00'), 'extra' => ['foo' => 'bar'], 'scores' => []],
+            Type::arrayShape(['dummy' => Type::object(DummyWithNameAttributes::class), 'date' => Type::object(\DateTimeImmutable::class), 'extra' => Type::mixed(), 'scores' => Type::dict(Type::int())]),
+        );
+
+        $this->assertWritten(
+            '[{"@id":10,"name":"dummy name"},{"foo":"bar"}]',
+            [$dummy, ['foo' => 'bar']],
+            Type::arrayShape([Type::object(DummyWithNameAttributes::class), Type::mixed()]),
+        );
+
+        // a value that doesn't have the type of its key is written like the "mixed" ones
+        $this->assertWritten(
+            '{"dummy":{"foo":"bar"},"extra":1}',
+            ['dummy' => ['foo' => 'bar'], 'extra' => 1],
+            Type::arrayShape(['dummy' => Type::nullable(Type::object(DummyWithNameAttributes::class)), 'extra' => Type::mixed()]),
+        );
+    }
+
+    public function testWriteArrayShapeWithDifferentCollections()
+    {
+        $dummy = new DummyWithNameAttributes();
+        $dummy->id = 10;
+        $dummy->name = 'dummy name';
+
+        $this->assertWritten(
+            '{"first":{"1":5,"foo":"bar"},"second":{"dummy":{"@id":10,"name":"dummy name"}}}',
+            ['first' => [1 => 5, 'foo' => 'bar'], 'second' => ['dummy' => $dummy]],
+            Type::arrayShape(['first' => Type::arrayShape([1 => Type::int(), 'foo' => Type::string()]), 'second' => Type::arrayShape(['dummy' => Type::object(DummyWithNameAttributes::class)])]),
+        );
+    }
+
     public function testWriteObjectWithGenerics()
     {
         $nestedDummy = new DummyWithNameAttributes();

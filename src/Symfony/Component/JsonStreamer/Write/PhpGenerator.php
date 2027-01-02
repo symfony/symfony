@@ -123,7 +123,12 @@ final class PhpGenerator
         }
 
         if ($node instanceof CollectionNode) {
-            return $this->generateObjectGenerators($node->getItemNode(), $options, $context);
+            $generators = $this->generateObjectGenerators($node->getItemNode(), $options, $context);
+            foreach ($node->getShapeNodes() as $n) {
+                $generators = [...$generators, ...$this->generateObjectGenerators($n, $options, $context)];
+            }
+
+            return $generators;
         }
 
         if ($node instanceof CompositeNode) {
@@ -276,7 +281,7 @@ final class PhpGenerator
                     .$this->line("if (\\is_array($collection = $accessor) && \\array_is_list($collection)) {", $context);
 
                 ++$context['indentation_level'];
-                $php .= $this->generateCollectionLoop(new CollectionNode($collection, Type::list($dataModelNode->getType()->getCollectionValueType()), $dataModelNode->getItemNode(), $dataModelNode->getKeyNode()), $options, $context)
+                $php .= $this->generateCollectionLoop(new CollectionNode($collection, Type::list($dataModelNode->getType()->getCollectionValueType()), $dataModelNode->getItemNode(), $dataModelNode->getKeyNode(), $dataModelNode->getShapeNodes()), $options, $context)
                     .$this->flushBuffer($context);
                 --$context['indentation_level'];
 
@@ -589,12 +594,12 @@ final class PhpGenerator
     private function generateCollectionLoop(CollectionNode $dataModelNode, array $options, array $context, ?string $isListCondition = null): string
     {
         $accessor = $dataModelNode->getAccessor();
+        $keyAccessor = $dataModelNode->getKeyNode()->getAccessor();
         $php = $this->generateRuntimeDepthCheck($context);
         ++$context['depth'];
 
         if (null !== $isListCondition) {
             $isList = '$isList'.$context['depth'];
-            $keyAccessor = $dataModelNode->getKeyNode()->getAccessor();
 
             $php .= $this->flushBuffer($context)
                 .$this->line("$isList = $isListCondition;", $context)
@@ -604,9 +609,10 @@ final class PhpGenerator
                 .$this->line("foreach ($accessor as $keyAccessor => ".$dataModelNode->getItemNode()->getAccessor().') {', $context);
 
             ++$context['indentation_level'];
-            $php .= $this->line("$keyAccessor = $isList ? '' : '\"'.(is_int($keyAccessor) ? $keyAccessor : \\substr(\\json_encode($keyAccessor, ".self::THROWING_JSON_ENCODE_FLAGS_EXPRESSION.'), 1, -1)).\'":\';', $context)
+            $php .= $this->generateShapeKey($dataModelNode, $context)
+                .$this->line("$keyAccessor = $isList ? '' : '\"'.(is_int($keyAccessor) ? $keyAccessor : \\substr(\\json_encode($keyAccessor, ".self::THROWING_JSON_ENCODE_FLAGS_EXPRESSION.'), 1, -1)).\'":\';', $context)
                 .$this->appendString('{$prefix'.$context['depth'].'}{'.$keyAccessor.'}', $context, false)
-                .$this->generateYields($dataModelNode->getItemNode(), $options, $context)
+                .$this->generateItemYields($dataModelNode, $options, $context)
                 .$this->flushBuffer($context)
                 .$this->line('$prefix'.$context['depth'].' = \',\';', $context)
                 .$this->yieldBuffer($context, true);
@@ -621,11 +627,12 @@ final class PhpGenerator
             $php .= $this->appendString('[', $context)
                 .$this->flushBuffer($context)
                 .$this->line('$prefix'.$context['depth'].' = \'\';', $context)
-                .$this->line("foreach ($accessor as ".$dataModelNode->getItemNode()->getAccessor().') {', $context);
+                .$this->line("foreach ($accessor as ".($dataModelNode->getShapeNodes() ? "$keyAccessor => " : '').$dataModelNode->getItemNode()->getAccessor().') {', $context);
 
             ++$context['indentation_level'];
-            $php .= $this->appendString('{$prefix'.$context['depth'].'}', $context, false)
-                .$this->generateYields($dataModelNode->getItemNode(), $options, $context)
+            $php .= $this->generateShapeKey($dataModelNode, $context)
+                .$this->appendString('{$prefix'.$context['depth'].'}', $context, false)
+                .$this->generateItemYields($dataModelNode, $options, $context)
                 .$this->flushBuffer($context)
                 .$this->line('$prefix'.$context['depth'].' = \',\';', $context)
                 .$this->yieldBuffer($context, true);
@@ -637,8 +644,6 @@ final class PhpGenerator
                 .$this->appendString(']', $context);
         }
 
-        $keyAccessor = $dataModelNode->getKeyNode()->getAccessor();
-
         $escapedKey = "$keyAccessor = is_int($keyAccessor) ? $keyAccessor : \substr(\json_encode($keyAccessor, ".self::THROWING_JSON_ENCODE_FLAGS_EXPRESSION.'), 1, -1);';
 
         $php .= $this->appendString('{', $context)
@@ -647,9 +652,10 @@ final class PhpGenerator
             .$this->line("foreach ($accessor as $keyAccessor => ".$dataModelNode->getItemNode()->getAccessor().') {', $context);
 
         ++$context['indentation_level'];
-        $php .= $this->line($escapedKey, $context)
+        $php .= $this->generateShapeKey($dataModelNode, $context)
+            .$this->line($escapedKey, $context)
             .$this->appendString('{$prefix'.$context['depth'].'}"{'.$keyAccessor.'}":', $context, false)
-            .$this->generateYields($dataModelNode->getItemNode(), $options, $context)
+            .$this->generateItemYields($dataModelNode, $options, $context)
             .$this->flushBuffer($context)
             .$this->line('$prefix'.$context['depth'].' = \',\';', $context)
             .$this->yieldBuffer($context, true);
@@ -675,6 +681,49 @@ final class PhpGenerator
         }
 
         return $node instanceof ObjectNode && !$node->isMock() && !isset($context['generated_generators'][$node->getIdentifier()]);
+    }
+
+    /**
+     * Keeps the key of a value of an array shape, as the one of the loop is escaped before it is written.
+     *
+     * @param array<string, mixed> $context
+     */
+    private function generateShapeKey(CollectionNode $node, array $context): string
+    {
+        return $node->getShapeNodes() ? $this->line('$shapeKey'.$context['depth']." = {$node->getKeyNode()->getAccessor()};", $context) : '';
+    }
+
+    /**
+     * @param array<string, mixed> $options
+     * @param array<string, mixed> $context
+     */
+    private function generateItemYields(CollectionNode $node, array $options, array $context): string
+    {
+        if (!$shapeNodes = $node->getShapeNodes()) {
+            return $this->generateYields($node->getItemNode(), $options, $context);
+        }
+
+        $php = $this->flushBuffer($context);
+        $branch = 'if';
+        foreach ($shapeNodes as $key => $shapeNode) {
+            // a value that doesn't have the type of its key is written with the item node, which checks it
+            $condition = implode(' || ', \array_map($this->generateCompositeNodeItemCondition(...), $shapeNode instanceof CompositeNode ? $shapeNode->getNodes() : [$shapeNode]));
+            $php .= $this->line("$branch (".var_export($key, true).' === $shapeKey'.$context['depth'].' && ('.$condition.')) {', $context);
+
+            ++$context['indentation_level'];
+            $php .= $this->generateYields($shapeNode, $options, $context).$this->flushBuffer($context);
+            --$context['indentation_level'];
+
+            $branch = '} elseif';
+        }
+
+        $php .= $this->line('} else {', $context);
+
+        ++$context['indentation_level'];
+        $php .= $this->generateYields($node->getItemNode(), $options, $context).$this->flushBuffer($context);
+        --$context['indentation_level'];
+
+        return $php.$this->line('}', $context);
     }
 
     private function isPlainScalar(DataModelNodeInterface $node): bool
@@ -740,6 +789,12 @@ final class PhpGenerator
         } elseif ($depth > 0 && $splitDictLists && $this->shouldCastToObject($node)) {
             // only a dict encoded on its own can be cast to an object
             return false;
+        }
+
+        foreach ($node->getShapeNodes() as $n) {
+            if ($this->shouldCastToObject($n) || ($this->shouldForceObject($n) && !$this->canBeEncodedAsObject($node)) || !$this->canBeEncodedWithJsonEncode($n, $depth + 1, $splitDictLists)) {
+                return false;
+            }
         }
 
         return $this->canBeEncodedWithJsonEncode($node->getItemNode(), $depth + 1, $splitDictLists);

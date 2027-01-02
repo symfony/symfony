@@ -22,17 +22,21 @@ use Symfony\Component\TypeInfo\Type\CollectionType;
  */
 final class CollectionNode implements DataModelNodeInterface
 {
+    /**
+     * @param array<DataModelNodeInterface> $shape The nodes of the values of an array shape, by key, for the ones that the item node cannot tell apart
+     */
     public function __construct(
         private string $accessor,
         private CollectionType $type,
         private DataModelNodeInterface $item,
         private DataModelNodeInterface $key,
+        private array $shape = [],
     ) {
     }
 
     public function withAccessor(string $accessor): self
     {
-        return new self($accessor, $this->type, $this->item, $this->key);
+        return new self($accessor, $this->type, $this->item, $this->key, $this->shape);
     }
 
     public function getIdentifier(): string
@@ -58,5 +62,13 @@ final class CollectionNode implements DataModelNodeInterface
     public function getKeyNode(): DataModelNodeInterface
     {
         return $this->key;
+    }
+
+    /**
+     * @return array<DataModelNodeInterface>
+     */
+    public function getShapeNodes(): array
+    {
+        return $this->shape;
     }
 }

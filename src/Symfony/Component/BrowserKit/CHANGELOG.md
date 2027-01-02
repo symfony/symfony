@@ -4,6 +4,8 @@ CHANGELOG
 8.3
 ---
 
+ * Preserve commas in cookie paths, normalize cookie domains, parse nameless cookies, and enforce cookie parsing limits
+ * Parse the expiration dates of cookies and limit their lifetime to 400 days as browsers do
  * Make `AbstractBrowser::setMaxRedirects()` allow the given number of redirects instead of one more
 
 8.2

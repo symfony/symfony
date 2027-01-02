@@ -75,21 +75,19 @@ class CookieJarTest extends TestCase
         }
     }
 
-    public function testCookieIpv6DomainPrefixesStaySeparate()
+    public function testCookieIpv6DomainPrefixesAreEquivalent()
     {
         $cookieJar = new CookieJar();
         foreach (['', '.', '..'] as $prefix) {
-            $cookieJar->set(new Cookie('sid', 'value', null, '/', $prefix.'[0:0:0:0:0:0:0:1]'));
+            $cookieJar->set(new Cookie('sid', 'value'.\strlen($prefix), null, '/', $prefix.'[0:0:0:0:0:0:0:1]'));
         }
 
-        $this->assertCount(3, $cookieJar->all());
-
-        $cookieJar->expire('sid', '/', '[::1]');
-        $this->assertCount(2, $cookieJar->all());
+        $this->assertCount(1, $cookieJar->all());
+        $this->assertSame('value2', $cookieJar->get('sid', '/', '[::1]')->getValue());
+        $this->assertSame('..[0:0:0:0:0:0:0:1]', $cookieJar->all()[0]->getDomain());
 
         $cookieJar->expire('sid', '/', '.[::1]');
-        $this->assertCount(1, $cookieJar->all());
-        $this->assertSame('..[0:0:0:0:0:0:0:1]', $cookieJar->all()[0]->getDomain());
+        $this->assertSame([], $cookieJar->all());
     }
 
     public function testManuallySetCookiesMatchEquivalentIpv6Domains()
@@ -274,7 +272,7 @@ class CookieJarTest extends TestCase
     {
         $timestamp = time() + 3600;
         $date = gmdate('D, d M Y H:i:s \G\M\T', $timestamp);
-        $setCookies = [\sprintf('foo=foo; expires=%s; domain=.symfony.com; path=/, bar=bar; domain=.blog.symfony.com, PHPSESSID=id; expires=%1$s', $date)];
+        $setCookies = [\sprintf('foo=foo; expires=%s; domain=.symfony.com; path=/', $date), 'bar=bar; domain=.blog.symfony.com', \sprintf('PHPSESSID=id; expires=%s', $date)];
 
         $cookieJar = new CookieJar();
         $cookieJar->updateFromSetCookie($setCookies);
@@ -292,6 +290,59 @@ class CookieJarTest extends TestCase
         $this->assertEquals($timestamp, $fooCookie->getExpiresTime());
         $this->assertNull($barCookie->getExpiresTime());
         $this->assertEquals($timestamp, $phpCookie->getExpiresTime());
+    }
+
+    public function testUpdateFromSetCookiePreservesCommasInPaths()
+    {
+        $cookieJar = new CookieJar();
+        $cookieJar->updateFromSetCookie(['foo=bar; Path=/c,d=e', 'other=value; Path=/'], 'http://example.com/');
+
+        $this->assertSame(['foo' => 'bar', 'other' => 'value'], $cookieJar->allValues('http://example.com/c,d=e'));
+        $this->assertSame(['other' => 'value'], $cookieJar->allValues('http://example.com/c'));
+        $this->assertNull($cookieJar->get('d'));
+    }
+
+    public function testUpdateFromSetCookieIgnoresInvalidCookies()
+    {
+        $cookieJar = new CookieJar();
+        $cookieJar->updateFromSetCookie(["invalid=va\x00lue", 'oversized='.str_repeat('a', 4096), 'valid=value'], 'http://example.com/');
+
+        $this->assertSame(['valid' => 'value'], $cookieJar->allValues('http://example.com/'));
+    }
+
+    public function testUpdateFromSetCookieAcceptsNamelessCookies()
+    {
+        $cookieJar = new CookieJar();
+        $cookieJar->updateFromSetCookie(['token'], 'http://example.com/');
+
+        $this->assertSame(['' => 'token'], $cookieJar->allValues('http://example.com/'));
+    }
+
+    public function testUpdateFromSetCookieNormalizesDomains()
+    {
+        $cookieJar = new CookieJar();
+        $cookieJar->updateFromSetCookie(['foo=first; Domain=.Example.COM'], 'http://WWW.Example.COM/');
+        $cookieJar->updateFromSetCookie(['foo=second; Domain=example.com'], 'http://www.example.com/');
+        $cookieJar->updateFromSetCookie(['host=value'], 'http://WWW.Example.COM/');
+
+        $this->assertCount(2, $cookieJar->all());
+        $this->assertSame(['foo' => 'second', 'host' => 'value'], $cookieJar->allValues('http://WWW.Example.COM/'));
+        $this->assertSame('second', $cookieJar->get('foo', '/', 'WWW.Example.COM')->getValue());
+        $this->assertSame('value', $cookieJar->get('host', '/', 'WWW.Example.COM')->getValue());
+
+        $cookieJar->expire('foo', '/', '.EXAMPLE.com');
+
+        $this->assertNull($cookieJar->get('foo'));
+    }
+
+    public function testSetNormalizesDomains()
+    {
+        $cookieJar = new CookieJar();
+        $cookieJar->set(new Cookie('foo', 'first', null, '/', '.Example.COM'));
+        $cookieJar->set(new Cookie('foo', 'second', null, '/', 'example.com'));
+
+        $this->assertCount(1, $cookieJar->all());
+        $this->assertSame(['foo' => 'second'], $cookieJar->allValues('http://WWW.Example.COM/'));
     }
 
     #[DataProvider('provideAllValuesValues')]
@@ -526,9 +577,10 @@ class CookieJarTest extends TestCase
         $cookieJar->updateFromSetCookie(['parent=value; Domain=localhost'], 'http://app.localhost/');
         $cookieJar->updateFromSetCookie(['self=value; Domain=localhost'], 'http://localhost/');
 
-        $this->assertSame(['site', 'self'], array_map(static fn (Cookie $cookie) => $cookie->getName(), $cookieJar->all()));
+        $this->assertSame(['site', 'root', 'self'], array_map(static fn (Cookie $cookie) => $cookie->getName(), $cookieJar->all()));
         $this->assertSame([], $cookieJar->allValues('https://bank.com/'));
         $this->assertSame([], $cookieJar->allValues('https://bank.com./'));
+        $this->assertTrue($cookieJar->get('root', '/', 'evil.com.')->isHostOnly());
         $this->assertTrue($cookieJar->get('self', '/', 'localhost')->isHostOnly());
         $this->assertSame(['self' => 'value'], $cookieJar->allValues('http://localhost/'));
         $this->assertSame([], $cookieJar->allValues('http://app.localhost/'));

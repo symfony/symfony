@@ -1,0 +1,7 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2027-01-02T11:31:37Z
+
+I simplified this one. `unnest()` returns `text` values, so the insert failed when an app uses `jsonb` or `bytea` for the `headers` or `body` column. This works today.
+
+The PR now only puts up to 1,000 messages in each insert. That's about half of the gain in my tests, without a second way to build the query.

@@ -1037,6 +1037,22 @@ class MessageGeneratorTest extends TestCase
         $this->assertSame([$nightly], iterator_to_array($generator->getMessages(), false));
     }
 
+    public function testRestartDoesNotMoveARelativeStart()
+    {
+        $clock = new MockClock('2026-11-09 08:20:00', 'UTC');
+        $cache = new ArrayAdapter();
+        $weekly = (object) ['id' => 'weekly'];
+        $createGenerator = static fn () => new MessageGenerator((new Schedule())->add(RecurringMessage::every('1 week', $weekly, '09:00 UTC'))->stateful($cache), 'dummy', $clock);
+
+        $this->assertSame([], iterator_to_array($createGenerator()->getMessages(), false));
+        $clock->modify('2026-11-09 09:00:30');
+        $this->assertSame([$weekly], iterator_to_array($createGenerator()->getMessages(), false));
+        $clock->modify('2026-11-10 09:00:30');
+        $this->assertSame([], iterator_to_array($createGenerator()->getMessages(), false));
+        $clock->modify('2026-11-16 09:00:30');
+        $this->assertSame([$weekly], iterator_to_array($createGenerator()->getMessages(), false));
+    }
+
     public function testMessageAddedAtRuntimeStartsFromNow()
     {
         $clock = new MockClock('2026-11-09 08:00:00', 'UTC');

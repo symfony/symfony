@@ -11,12 +11,14 @@
 
 namespace Symfony\Component\Scheduler\Trigger;
 
+use Symfony\Component\Clock\DatePoint;
 use Symfony\Component\Scheduler\Exception\InvalidArgumentException;
 
 class PeriodicalTrigger implements StatefulTriggerInterface
 {
     private float $intervalInSeconds = 0.0;
     private ?\DateTimeImmutable $from;
+    private ?string $relativeFrom = null;
     private \DateTimeImmutable $until;
     private \DatePeriod $period;
     private string $description;
@@ -30,6 +32,11 @@ class PeriodicalTrigger implements StatefulTriggerInterface
     ) {
         $this->from = \is_string($from) ? new \DateTimeImmutable($from) : $from;
         $this->until = \is_string($until) ? new \DateTimeImmutable($until) : $until;
+
+        // with a relative end, both dates define a time window of the current day
+        if (\is_string($from) && (!\is_string($until) || date_parse($until)['year'])) {
+            $this->relativeFrom = $from;
+        }
 
         $bounds = [
             $from instanceof \DateTimeImmutable ? $from->format('U.u e') : $from,
@@ -111,6 +118,17 @@ class PeriodicalTrigger implements StatefulTriggerInterface
 
     public function continue(\DateTimeImmutable $startedAt): void
     {
+        if (null !== $this->relativeFrom) {
+            $date = date_parse($this->relativeFrom);
+            $isTimeOfDay = false !== $date['hour'] && !isset($date['relative']);
+
+            // the start must not move each time a worker restarts; only a time of day with an interval
+            // of up to 24 hours follows the current day, so that clock changes don't shift the runs
+            if (!$isTimeOfDay || !$this->intervalInSeconds || 86400 < $this->intervalInSeconds) {
+                $this->from = new DatePoint($this->relativeFrom, new \DateTimeZone(date_default_timezone_get()), $startedAt);
+            }
+        }
+
         $this->from ??= $startedAt;
     }
 

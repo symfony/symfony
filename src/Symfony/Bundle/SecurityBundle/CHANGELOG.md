@@ -11,6 +11,7 @@ CHANGELOG
  * Add the `normalize_backed_enum_attributes` option to pass string-backed enum attributes to voters as their value
  * Register the methods and invokable classes marked with `#[AsVoter]` as voters
  * Show the name of the voters that implement `\Stringable` in the security profiler panel
+ * Allow `__Host-` and other prefixed names for the remember-me cookie over HTTP when its `secure` option is `auto`
 
 8.2
 ---

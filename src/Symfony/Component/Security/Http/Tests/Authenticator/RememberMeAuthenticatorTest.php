@@ -20,6 +20,7 @@ use Symfony\Component\Security\Core\Authentication\Token\UsernamePasswordToken;
 use Symfony\Component\Security\Core\Exception\AuthenticationException;
 use Symfony\Component\Security\Core\User\InMemoryUser;
 use Symfony\Component\Security\Http\Authenticator\Debug\UnsupportedReasons;
+use Symfony\Component\Security\Http\Authenticator\Passport\Badge\UserBadge;
 use Symfony\Component\Security\Http\Authenticator\RememberMeAuthenticator;
 use Symfony\Component\Security\Http\RememberMe\RememberMeDetails;
 use Symfony\Component\Security\Http\RememberMe\RememberMeHandlerInterface;
@@ -65,6 +66,32 @@ class RememberMeAuthenticatorTest extends TestCase
 
         $request = Request::create('/', 'GET', [], ['_remember_me_cookie' => '0']);
         yield [$request, false];
+    }
+
+    #[DataProvider('providePrefixedCookies')]
+    public function testThePrefixOfTheCookieNameFollowsTheRequest(string $url, bool $autoSecure, string $cookieName, bool $supported)
+    {
+        $rememberMeDetails = new RememberMeDetails('wouter', 1, 'secret');
+        $request = Request::create($url, 'GET', [], [$cookieName => $rememberMeDetails->toString()]);
+        $authenticator = new RememberMeAuthenticator($this->rememberMeHandler, $this->tokenStorage, '__Host-REMEMBERME', null, $autoSecure);
+
+        $this->assertSame($supported ? null : false, $authenticator->supports($request));
+
+        if (!$supported) {
+            $this->expectException(\LogicException::class);
+        }
+
+        $this->assertSame('wouter', $authenticator->authenticate($request)->getBadge(UserBadge::class)->getUserIdentifier());
+    }
+
+    public static function providePrefixedCookies(): iterable
+    {
+        yield ['https://example.com/', true, '__Host-REMEMBERME', true];
+        yield ['https://example.com/', true, 'REMEMBERME', false];
+        yield ['http://example.com/', true, 'REMEMBERME', true];
+        yield ['http://example.com/', true, '__Host-REMEMBERME', false];
+        yield ['http://example.com/', false, '__Host-REMEMBERME', true];
+        yield ['http://example.com/', false, 'REMEMBERME', false];
     }
 
     public function testAuthenticate()

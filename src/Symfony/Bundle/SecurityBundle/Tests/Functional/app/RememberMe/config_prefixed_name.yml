@@ -1,0 +1,8 @@
+security:
+    firewalls:
+        default:
+            remember_me:
+                name: __Host-REMEMBERME
+                secure: auto
+                always_remember_me: true
+                secret: key

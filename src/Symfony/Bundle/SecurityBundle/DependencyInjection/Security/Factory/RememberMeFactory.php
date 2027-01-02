@@ -124,6 +124,7 @@ class RememberMeFactory implements AuthenticatorFactoryInterface, PrependExtensi
             ->setDefinition($authenticatorId, new ChildDefinition('security.authenticator.remember_me'))
             ->replaceArgument(0, new Reference($rememberMeHandlerId))
             ->replaceArgument(2, $config['name'] ?? $this->options['name'])
+            ->replaceArgument(4, null === $config['secure'])
         ;
 
         return $authenticatorId;

@@ -7,6 +7,7 @@ CHANGELOG
  * Add `--next` and `--until` to `debug:scheduler` to preview upcoming runs in chronological order
  * Add `--format=json` to `debug:scheduler`
  * Add `isolated` and `timeout` options to `#[AsCronTask]` and `#[AsPeriodicTask]` to run a console command in a separate PHP process
+ * Add `#[AsOneTimeTask]`, the `scheduler:run-one-time-tasks` and `debug:one-time-tasks` commands and the `scheduler.one_time_tasks` option, to run a command or a service once per environment after it is deployed
 
 8.2
 ---

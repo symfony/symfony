@@ -12,8 +12,14 @@
 namespace Symfony\Component\Notifier\Tests\EventListener;
 
 use PHPUnit\Framework\TestCase;
+use Psr\Log\LoggerInterface;
+use Symfony\Component\EventDispatcher\EventDispatcher;
 use Symfony\Component\Messenger\Envelope;
 use Symfony\Component\Messenger\Event\WorkerMessageFailedEvent;
+use Symfony\Component\Messenger\EventListener\StopWorkerOnMessageLimitListener;
+use Symfony\Component\Messenger\MessageBusInterface;
+use Symfony\Component\Messenger\Transport\InMemory\InMemoryTransport;
+use Symfony\Component\Messenger\Worker;
 use Symfony\Component\Notifier\EventListener\SendFailedMessageToNotifierListener;
 use Symfony\Component\Notifier\Notification\Notification;
 use Symfony\Component\Notifier\NotifierInterface;
@@ -83,6 +89,25 @@ class SendFailedMessageToNotifierListenerTest extends TestCase
         (new SendFailedMessageToNotifierListener($notifier))->onMessageFailed($event);
 
         $this->assertFalse($notifier->sent);
+    }
+
+    public function testTheWorkerRejectsTheMessageWhenTheNotificationCannotBeSent()
+    {
+        $transport = new InMemoryTransport();
+        $transport->send(new Envelope(new \stdClass()));
+        $bus = $this->createStub(MessageBusInterface::class);
+        $bus->method('dispatch')->willThrowException(new \RuntimeException('Boom'));
+        $notifier = $this->createStub(NotifierInterface::class);
+        $notifier->method('send')->willThrowException($exception = new \RuntimeException('The chat is down'));
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger->expects($this->once())->method('error')->with($this->anything(), ['class' => \stdClass::class, 'error' => 'The chat is down', 'exception' => $exception]);
+
+        $dispatcher = new EventDispatcher();
+        $dispatcher->addSubscriber(new SendFailedMessageToNotifierListener($notifier, $logger));
+        $dispatcher->addSubscriber(new StopWorkerOnMessageLimitListener(1));
+        (new Worker(['async' => $transport], $bus, $dispatcher))->run();
+
+        $this->assertCount(1, $transport->getRejected());
     }
 
     private function createEvent(\Throwable $throwable): WorkerMessageFailedEvent

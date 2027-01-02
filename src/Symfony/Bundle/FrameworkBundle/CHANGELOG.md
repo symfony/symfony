@@ -7,6 +7,7 @@ CHANGELOG
  * Show a `Firewall` column in `debug:router` when a listed route specifies a firewall
  * Add `assertQueuedMessage()` to match queued messages and their stamps with a callback
  * Add `--path-prefix` to `debug:router` to filter routes by path
+ * Register the experimental `#[Idempotent]` listener and its cache pool
  * Add the `framework.secrets.algorithm` option and the `$algorithm` argument of `SodiumVault` to create post-quantum X-Wing keys
  * Add support for the `serializer` option of the `#[MapRequestPayload]`, `#[MapQueryString]` and `#[Serialize]` attributes
  * Add `assertEmailHasAttachment()` and `assertEmailNotHasAttachment()` to check attachment names and content types

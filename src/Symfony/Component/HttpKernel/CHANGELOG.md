@@ -4,6 +4,7 @@ CHANGELOG
 8.3
 ---
 
+ * Add the experimental `#[Idempotent]` attribute and `IdempotencyListener` to replay buffered responses for requests with the same `Idempotency-Key`
  * Add `--format=json` and `--format=github` to `lint:expressions`, with GitHub annotations enabled by default in GitHub Actions
  * Add the `$serializer` argument to `#[MapRequestPayload]`, `#[MapQueryString]` and `#[Serialize]` and the `$serializers` argument to `RequestPayloadValueResolver` and `SerializeControllerResultAttributeListener`
  * Add `Kernel::bootWithContainerConfigurator()` to configure the container before bundles boot

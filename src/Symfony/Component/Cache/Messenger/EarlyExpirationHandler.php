@@ -18,7 +18,7 @@ use Symfony\Component\Messenger\Attribute\AsMessageHandler;
 /**
  * Computes cached values sent to a message bus.
  */
-#[AsMessageHandler]
+#[AsMessageHandler(sign: true)]
 class EarlyExpirationHandler
 {
     private array $processedNonces = [];

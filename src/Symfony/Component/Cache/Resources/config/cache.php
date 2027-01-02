@@ -275,7 +275,7 @@ return static function (ContainerConfigurator $container) {
             ->args([
                 service('reverse_container'),
             ])
-            ->tag('messenger.message_handler')
+            ->tag('messenger.message_handler', ['sign' => true])
 
         ->set('cache.default_clearer', Psr6CacheClearer::class)
             ->args([

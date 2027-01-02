@@ -13,6 +13,7 @@ namespace Symfony\Component\Messenger\Bridge\Doctrine\Tests\Transport;
 
 use Doctrine\DBAL\Configuration;
 use Doctrine\DBAL\Connection as DBALConnection;
+use Doctrine\DBAL\Connections\PrimaryReadReplicaConnection;
 use Doctrine\DBAL\Exception as DBALException;
 use Doctrine\DBAL\Platforms\AbstractPlatform;
 use Doctrine\DBAL\Platforms\MariaDB1060Platform;
@@ -118,6 +119,21 @@ class ConnectionTest extends TestCase
         $connection = new Connection([], $driverConnection);
         $doctrineEnvelope = $connection->get();
         $this->assertNull($doctrineEnvelope);
+    }
+
+    public function testPostgreSqlClaimsABatchInOneStatement()
+    {
+        $driver = $this->createMock(PrimaryReadReplicaConnection::class);
+        $driver->expects($this->once())->method('ensureConnectedToPrimary');
+        $driver->method('getDatabasePlatform')->willReturn(new PostgreSQLPlatform());
+        $driver->method('createQueryBuilder')->willReturnCallback(static fn () => new QueryBuilder($driver));
+        $result = $this->createStub(Result::class);
+        $result->method('fetchAllAssociative')->willReturn([['id' => 1, 'headers' => '[]'], ['id' => 2, 'headers' => '[]']]);
+        $driver->expects($this->never())->method('beginTransaction');
+        $driver->expects($this->never())->method('executeStatement');
+        $driver->expects($this->once())->method('executeQuery')->with($this->stringContains('FOR UPDATE SKIP LOCKED'))->willReturn($result);
+
+        $this->assertSame([1, 2], array_column((new Connection([], $driver))->get(2), 'id'));
     }
 
     public function testGetWithSkipLockedWithForUpdateMethod()
@@ -833,14 +849,16 @@ class ConnectionTest extends TestCase
         $result = $this->createStub(Result::class);
         $result->method('fetchAllAssociative')->willReturn([]);
 
-        $driverConnection->expects($this->once())->method('beginTransaction');
+        // on PostgreSQL, one statement locks and updates the messages
+        $transactions = $platform instanceof PostgreSQLPlatform ? 0 : 1;
+        $driverConnection->expects($this->exactly($transactions))->method('beginTransaction');
         $driverConnection
             ->expects($this->once())
             ->method('executeQuery')
             ->with($this->callback(static fn ($sql) => trim($expectedSql) === trim($sql)))
             ->willReturn($result)
         ;
-        $driverConnection->expects($this->once())->method('commit');
+        $driverConnection->expects($this->exactly($transactions))->method('commit');
 
         $connection = new Connection([], $driverConnection);
         $connection->get();
@@ -872,7 +890,14 @@ class ConnectionTest extends TestCase
 
         yield 'Postgres' => [
             new PostgreSQLPlatform(),
-            'SELECT m.* FROM messenger_messages m WHERE (m.queue_name = ?) AND (m.delivered_at is null OR m.delivered_at < ?) AND (m.available_at <= ?) ORDER BY available_at ASC LIMIT 1 FOR UPDATE SKIP LOCKED',
+            <<<'SQL'
+                WITH batch AS (SELECT m.* FROM messenger_messages m WHERE (m.queue_name = ?) AND (m.delivered_at is null OR m.delivered_at < ?) AND (m.available_at <= ?) ORDER BY available_at ASC LIMIT 1 FOR UPDATE SKIP LOCKED), claimed AS (
+                    UPDATE messenger_messages SET delivered_at = ?
+                    WHERE id = ANY(ARRAY(SELECT id FROM batch))
+                    RETURNING id
+                )
+                SELECT batch.* FROM batch JOIN claimed USING (id) ORDER BY available_at, id
+                SQL,
         ];
 
         yield 'SQL Server' => [

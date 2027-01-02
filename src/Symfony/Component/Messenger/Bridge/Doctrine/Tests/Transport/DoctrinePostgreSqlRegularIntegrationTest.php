@@ -93,6 +93,41 @@ class DoctrinePostgreSqlRegularIntegrationTest extends TestCase
         $this->assertNull($this->connection->get());
     }
 
+    public function testEmptyBatchSetsUpTheTable()
+    {
+        $this->assertNull($this->connection->get(10));
+        $this->assertSame(0, (int) $this->driverConnection->fetchOne('SELECT COUNT(*) FROM queue_table'));
+    }
+
+    public function testBatchSkipsLockedRowsAndReturnsOnlyClaimedMessagesInAvailabilityOrder()
+    {
+        $ids = $this->connection->sendBatch([['locked', []], ['later', []], ['earlier', ['type' => 'test']], ['delayed', [], 600000], ['busy', []], ['other queue', []]]);
+        $this->driverConnection->executeStatement("UPDATE queue_table SET available_at = available_at - INTERVAL '1 minute', delivered_at = created_at - INTERVAL '2 hours' WHERE id = ?", [$ids[2]]);
+        $this->driverConnection->executeStatement('UPDATE queue_table SET delivered_at = created_at WHERE id = ?', [$ids[4]]);
+        $this->driverConnection->executeStatement("UPDATE queue_table SET queue_name = 'other' WHERE id = ?", [$ids[5]]);
+        $other = DriverManager::getConnection($this->driverConnection->getParams(), $this->driverConnection->getConfiguration());
+        $other->beginTransaction();
+
+        try {
+            $other->fetchOne('SELECT id FROM queue_table WHERE id = ? FOR UPDATE', [$ids[0]]);
+            $this->driverConnection->executeStatement("SET lock_timeout = '2s'");
+
+            $batch = $this->connection->get(3);
+
+            $this->assertSame(['earlier', 'later'], array_column($batch, 'body'));
+            $this->assertSame(['type' => 'test'], $batch[0]['headers']);
+            $this->assertNotNull($batch[0]['delivered_at']);
+            $this->assertNull($batch[1]['delivered_at']);
+            $this->assertNull($this->connection->get(3));
+        } finally {
+            $other->rollBack();
+            $other->close();
+        }
+
+        $this->connection->release($ids[2]);
+        $this->assertSame(['earlier', 'locked'], array_column($this->connection->get(3), 'body'));
+    }
+
     protected function setUp(): void
     {
         if (!$host = getenv('POSTGRES_HOST')) {

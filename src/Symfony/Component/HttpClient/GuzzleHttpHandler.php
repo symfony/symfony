@@ -244,7 +244,8 @@ final class GuzzleHttpHandler
     {
         foreach ($this->client->stream($responses, $timeout) as $response => $chunk) {
             try {
-                if ($chunk->isTimeout()) {
+                // Without an explicit $timeout, the response reached its own idle timeout and reading the chunk throws
+                if (null !== $timeout && $chunk->isTimeout()) {
                     continue;
                 }
 

@@ -64,6 +64,7 @@ foreach ($loader->getClassMap() as $class => $file) {
         case false !== strpos($file, '/src/Symfony/Component/Security/Http/Tests/Fixtures/IsGrantedAttributeWithClosureController.php'):
         case false !== strpos($file, '/src/Symfony/Component/Serializer/Tests/Fixtures/'):
         case false !== strpos($file, '/src/Symfony/Component/Serializer/Tests/Normalizer/Features/ObjectOuter.php'):
+        case false !== strpos($file, '/src/Symfony/Component/Translation/Tests/Fixtures/EnumMessages/OrderWithMissingParent.php'):
         case false !== strpos($file, '/src/Symfony/Component/TypeInfo/Tests/Fixtures/'):
         case false !== strpos($file, '/src/Symfony/Component/Validator/Tests/Constraints/Fixtures/CallbackTestWithClosure.php'):
         case false !== strpos($file, '/src/Symfony/Component/Validator/Tests/Constraints/Fixtures/WhenTestWithClosure.php'):

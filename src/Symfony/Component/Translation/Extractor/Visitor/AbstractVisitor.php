@@ -179,6 +179,10 @@ abstract class AbstractVisitor
             return $this->resolvedValues[$node] = array_values(array_unique(array_merge(...$values)));
         }
 
+        if ($node instanceof Node\Expr\PropertyFetch || $node instanceof Node\Expr\NullsafePropertyFetch) {
+            return ($getEnumValues = $node->getAttribute(CallResolver::ENUM_VALUES)) ? $getEnumValues() : [];
+        }
+
         if ($node instanceof Node\Expr\ClassConstFetch && $node->class instanceof Node\Name && $node->name instanceof Node\Identifier) {
             try {
                 $reflection = new \ReflectionClass($node->class->toString());

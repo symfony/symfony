@@ -18,6 +18,9 @@ use PhpParser\NodeVisitorAbstract;
 /**
  * Annotates method calls with a closure returning the expressions returned by the called methods.
  *
+ * The "name" and "value" properties are annotated with a closure returning the names or the values of the enum cases they can be read from.
+ * In a "match" expression on the enum, these are the cases that reach the arm.
+ *
  * The called methods are found using reflection, when the class of the object they are called on is known: "$this", "self", "static", typed parameters and properties, instantiations, enum cases and methods declaring their return type.
  * Resolving them is deferred until the returned values are actually needed.
  *
@@ -28,6 +31,7 @@ use PhpParser\NodeVisitorAbstract;
 final class CallResolver extends NodeVisitorAbstract
 {
     public const RETURNED_VALUES = 'returnedValues';
+    public const ENUM_VALUES = 'enumValues';
 
     private const RETURNED_EXPRESSIONS = 'returnedExpressions';
 
@@ -42,6 +46,16 @@ final class CallResolver extends NodeVisitorAbstract
      * @var list<list<Node\Expr>>
      */
     private array $returns;
+
+    /**
+     * @var list<Node\Expr\Match_>
+     */
+    private array $matches;
+
+    /**
+     * @var list<Node\MatchArm> The arms being traversed, indexed like the "match" expressions they belong to
+     */
+    private array $matchArms;
 
     /**
      * @var \WeakMap<Node\Expr\Variable, list<string>>
@@ -62,6 +76,8 @@ final class CallResolver extends NodeVisitorAbstract
     {
         $this->classes = [];
         $this->returns = [];
+        $this->matches = [];
+        $this->matchArms = [];
 
         return null;
     }
@@ -72,6 +88,10 @@ final class CallResolver extends NodeVisitorAbstract
             $this->classes[] = $node->namespacedName?->toString();
         } elseif ($node instanceof Node\FunctionLike) {
             $this->returns[] = [];
+        } elseif ($node instanceof Node\Expr\Match_) {
+            $this->matches[] = $node;
+        } elseif ($node instanceof Node\MatchArm) {
+            $this->matchArms[] = $node;
         }
 
         return null;
@@ -83,11 +103,19 @@ final class CallResolver extends NodeVisitorAbstract
             array_pop($this->classes);
         } elseif ($node instanceof Node\FunctionLike) {
             $node->setAttribute(self::RETURNED_EXPRESSIONS, array_pop($this->returns));
+        } elseif ($node instanceof Node\Expr\Match_) {
+            array_pop($this->matches);
+        } elseif ($node instanceof Node\MatchArm) {
+            array_pop($this->matchArms);
         } elseif ($node instanceof Node\Stmt\Return_ && null !== $node->expr && $this->returns) {
             $this->returns[array_key_last($this->returns)][] = $node->expr;
         } elseif ($node instanceof Node\Expr\MethodCall || $node instanceof Node\Expr\NullsafeMethodCall || $node instanceof Node\Expr\StaticCall) {
             $class = end($this->classes) ?: null;
             $node->setAttribute(self::RETURNED_VALUES, fn (): array => $this->getReturnedValues($node, $class));
+        } elseif (($node instanceof Node\Expr\PropertyFetch || $node instanceof Node\Expr\NullsafePropertyFetch) && $node->name instanceof Node\Identifier && \in_array($property = $node->name->name, ['name', 'value'], true)) {
+            $class = end($this->classes) ?: null;
+            [$match, $arm] = $this->getMatchOn($node->var);
+            $node->setAttribute(self::ENUM_VALUES, fn (): array => $this->getEnumValues($node->var, $property, $class, $match, $arm));
         }
 
         return null;
@@ -192,18 +220,9 @@ final class CallResolver extends NodeVisitorAbstract
 
         $classNames = [];
 
-        if ($node instanceof Node\Expr\ClassConstFetch && $node->name instanceof Node\Identifier) {
-            // enum cases
-            foreach ($this->getClassNames($node->class, $class) as $className) {
-                try {
-                    $value = (new \ReflectionClassConstant($className, $node->name->toString()))->getValue();
-                } catch (\ReflectionException) {
-                    continue;
-                }
-
-                if (\is_object($value)) {
-                    $classNames[] = $value::class;
-                }
+        if ($node instanceof Node\Expr\ClassConstFetch) {
+            foreach ($this->getEnumCases($node, $class) as $case) {
+                $classNames[] = $case::class;
             }
         } elseif ($node instanceof Node\Expr\MethodCall || $node instanceof Node\Expr\NullsafeMethodCall || $node instanceof Node\Expr\StaticCall) {
             foreach ($this->getMethods($node, $class) as $className => $method) {
@@ -237,7 +256,7 @@ final class CallResolver extends NodeVisitorAbstract
     private function getTypeNames(?\ReflectionType $type, string $self, string $static): array
     {
         if ($type instanceof \ReflectionUnionType) {
-            return array_merge(...array_map(fn (\ReflectionType $type) => $this->getTypeNames($type, $self, $static), $type->getTypes()));
+            return array_merge(...\array_map(fn (\ReflectionType $type) => $this->getTypeNames($type, $self, $static), $type->getTypes()));
         }
 
         if (!$type instanceof \ReflectionNamedType) {
@@ -249,5 +268,107 @@ final class CallResolver extends NodeVisitorAbstract
             'static' => [$static],
             default => $type->isBuiltin() ? [] : [$type->getName()],
         };
+    }
+
+    /**
+     * @return array{Node\Expr\Match_, Node\MatchArm}|array{null, null} The closest "match" expression on the variable, and its arm being traversed
+     */
+    private function getMatchOn(Node\Expr $variable): array
+    {
+        foreach (array_reverse($this->matchArms, true) as $i => $arm) {
+            $subject = $this->matches[$i]->cond;
+
+            if ($variable instanceof Node\Expr\Variable && $subject instanceof Node\Expr\Variable && $variable->name === $subject->name
+                && $variable->getAttribute(VariableResolver::ASSIGNED_VALUES) === $subject->getAttribute(VariableResolver::ASSIGNED_VALUES)
+            ) {
+                return [$this->matches[$i], $arm];
+            }
+        }
+
+        return [null, null];
+    }
+
+    /**
+     * @param string|null $class The class the property is read from
+     *
+     * @return list<string>
+     */
+    private function getEnumValues(Node\Expr $enum, string $property, ?string $class, ?Node\Expr\Match_ $match, ?Node\MatchArm $arm): array
+    {
+        $values = [];
+
+        foreach ($this->getEnumCases($enum, $class) as $case) {
+            if ($match && !$this->isMatched($case, $match, $arm, $class)) {
+                continue;
+            }
+
+            if ('name' === $property) {
+                $values[] = $case->name;
+            } elseif ($case instanceof \BackedEnum) {
+                $values[] = (string) $case->value;
+            }
+        }
+
+        return $values;
+    }
+
+    /**
+     * @return bool Whether the case may reach the arm, the default one getting the cases that the others don't list
+     */
+    private function isMatched(\UnitEnum $case, Node\Expr\Match_ $match, Node\MatchArm $arm, ?string $class): bool
+    {
+        foreach ($arm->conds ?? [] as $condition) {
+            if (!$condition instanceof Node\Expr\ClassConstFetch || \in_array($case, $this->getEnumCases($condition, $class), true)) {
+                return true;
+            }
+        }
+
+        foreach ($arm->conds ? [] : $match->arms as $otherArm) {
+            foreach ($otherArm->conds ?? [] as $condition) {
+                if ($condition instanceof Node\Expr\ClassConstFetch && \in_array($case, $this->getEnumCases($condition, $class), true)) {
+                    return false;
+                }
+            }
+        }
+
+        return !$arm->conds;
+    }
+
+    /**
+     * @return list<\UnitEnum> The enum cases the node may evaluate to
+     */
+    private function getEnumCases(Node $node, ?string $class): array
+    {
+        $cases = [];
+
+        if (!$node instanceof Node\Expr\ClassConstFetch) {
+            foreach ($this->getClassNames($node, $class) as $className) {
+                try {
+                    $cases[] = enum_exists($className) ? $className::cases() : [];
+                } catch (\Error) {
+                    // the class cannot be loaded, e.g. because its parent is missing
+                }
+            }
+
+            return array_merge(...$cases);
+        }
+
+        if (!$node->name instanceof Node\Identifier) {
+            return [];
+        }
+
+        foreach ($this->getClassNames($node->class, $class) as $className) {
+            try {
+                $case = (new \ReflectionClassConstant($className, $node->name->toString()))->getValue();
+            } catch (\ReflectionException) {
+                continue;
+            }
+
+            if ($case instanceof \UnitEnum) {
+                $cases[] = $case;
+            }
+        }
+
+        return $cases;
     }
 }

@@ -1,6 +1,11 @@
 CHANGELOG
 =========
 
+8.3
+---
+
+ * Read the `@phpstan-` and `@psalm-` variants of `@var`, `@return` and `@param` in `PhpStanExtractor`
+
 8.2
 ---
 

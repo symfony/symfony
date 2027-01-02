@@ -28,6 +28,7 @@ use PHPStan\PhpDocParser\ParserConfig;
 use Symfony\Component\PropertyInfo\PropertyDescriptionExtractorInterface;
 use Symfony\Component\PropertyInfo\PropertyTypeExtractorInterface;
 use Symfony\Component\PropertyInfo\Util\PhpDocInheritance;
+use Symfony\Component\TypeInfo\Exception\ExceptionInterface;
 use Symfony\Component\TypeInfo\Exception\InvalidArgumentException;
 use Symfony\Component\TypeInfo\Exception\UnsupportedException;
 use Symfony\Component\TypeInfo\Type;
@@ -42,7 +43,6 @@ use Symfony\Component\TypeInfo\TypeResolver\StringTypeResolver;
  */
 final class PhpStanExtractor implements PropertyDescriptionExtractorInterface, PropertyTypeExtractorInterface, ConstructorArgumentTypeExtractorInterface
 {
-    private const PROPERTY = 0;
     private const ACCESSOR = 1;
     private const MUTATOR = 2;
 
@@ -52,7 +52,7 @@ final class PhpStanExtractor implements PropertyDescriptionExtractorInterface, P
     private StringTypeResolver $stringTypeResolver;
     private TypeContextFactory $typeContextFactory;
 
-    /** @var array<string, array{PhpDocNode|null, int|null, string|null, string|null, string|null}> */
+    /** @var array<string, Type|null> */
     private array $docBlocks = [];
     /** @var array<string, array{PhpDocNode, string, string|null}|false> */
     private array $constructorDocBlocks = [];
@@ -96,65 +96,39 @@ final class PhpStanExtractor implements PropertyDescriptionExtractorInterface, P
 
     public function getType(string $class, string $property, array $context = []): ?Type
     {
-        /** @var PhpDocNode|null $docNode */
-        [$docNode, $source, $prefix, $declaringClass, $selfClass] = $this->getDocBlock($class, $property);
+        $propertyHash = $class.'::'.$property;
 
-        if (null === $docNode) {
-            return null;
+        if (\array_key_exists($propertyHash, $this->docBlocks)) {
+            return $this->docBlocks[$propertyHash];
         }
 
-        $typeContext = $this->contexts[$class.'/'.$declaringClass.'/'.$selfClass] ??= $this->createTypeContext($class, $declaringClass, $selfClass);
-
-        $tag = match ($source) {
-            self::PROPERTY => '@var',
-            self::ACCESSOR => '@return',
-            self::MUTATOR => '@param',
-            default => 'invalid',
-        };
-
-        $types = [];
-
-        foreach ($docNode->getTagsByName($tag) as $tagDocNode) {
-            if (!$tagDocNode->value instanceof ParamTagValueNode && !$tagDocNode->value instanceof ReturnTagValueNode && !$tagDocNode->value instanceof VarTagValueNode) {
-                continue;
-            }
-
-            if ($tagDocNode->value instanceof ParamTagValueNode && null === $prefix && $tagDocNode->value->parameterName !== '$'.$property) {
-                continue;
-            }
-
-            try {
-                $types[] = $this->stringTypeResolver->resolve((string) $tagDocNode->value->type, $typeContext);
-            } catch (UnsupportedException|InvalidArgumentException) {
-            }
+        if (1000 < \count($this->docBlocks)) {
+            $this->docBlocks = \array_slice($this->docBlocks, 500, null, true);
         }
 
-        if (!$type = $types[0] ?? null) {
-            return null;
-        }
-
-        if (!\in_array($prefix, $this->arrayMutatorPrefixes, true)) {
-            return $type;
-        }
-
-        return Type::list($type);
+        return $this->docBlocks[$propertyHash] = $this->getTypeFromDocBlock($class, $property);
     }
 
     public function getTypeFromConstructor(string $class, string $property): ?Type
     {
-        $declaringClass = $class;
-        if (!$tagDocNode = $this->getDocBlockFromConstructor($declaringClass, $property, $declaringTrait)) {
-            // the doc block of a promoted property describes the constructor argument, the one of a plain property does not
-            return $this->isPromotedProperty($class, $property) ? $this->getType($class, $property) : null;
+        if ([$docNode, $declaringClass, $trait] = $this->getConstructorDocBlock($class)) {
+            if ($type = $this->resolveTypes(['param' => $docNode], $class, $trait ?? $declaringClass, $declaringClass, $property)->current()) {
+                return $type;
+            }
         }
-
-        $typeContext = $this->createTypeContext($class, $declaringTrait ?? $declaringClass, $declaringClass);
 
         try {
-            return $this->stringTypeResolver->resolve((string) $tagDocNode->type, $typeContext);
-        } catch (UnsupportedException|InvalidArgumentException) {
+            $parameter = PhpDocInheritance::getConstructorParameter((new \ReflectionClass($class))->getConstructor(), $property);
+        } catch (\ReflectionException) {
             return null;
         }
+
+        if ($parameter && $type = $this->getInheritedType($class, $parameter)) {
+            return $type;
+        }
+
+        // the doc block of a promoted property describes the constructor argument, the one of a plain property does not
+        return $this->isPromotedProperty($class, $property) ? $this->getType($class, $property) : null;
     }
 
     public function getShortDescription(string $class, string $property, array $context = []): ?string
@@ -314,32 +288,6 @@ final class PhpStanExtractor implements PropertyDescriptionExtractorInterface, P
         return null;
     }
 
-    private function getDocBlockFromConstructor(string &$class, string $property, ?string &$declaringTrait = null): ?ParamTagValueNode
-    {
-        if ($constructorDocBlock = $this->getConstructorDocBlock($class)) {
-            [$phpDocNode, $constructorClass, $constructorTrait] = $constructorDocBlock;
-
-            if ($tagDocNode = $this->filterDocBlockParams($phpDocNode, $property)) {
-                [$class, $declaringTrait] = [$constructorClass, $constructorTrait];
-
-                return $tagDocNode;
-            }
-        }
-
-        try {
-            $parameter = PhpDocInheritance::getConstructorParameter((new \ReflectionClass($class))->getConstructor(), $property);
-        } catch (\ReflectionException) {
-            return null;
-        }
-
-        if (!$parameter || !$inheritedDocBlock = $this->getInheritedDocBlock($parameter)) {
-            return null;
-        }
-        [$phpDocNode, , , $declaringTrait, $class] = $inheritedDocBlock;
-
-        return $this->filterDocBlockParams($phpDocNode, $property);
-    }
-
     /**
      * @return array{PhpDocNode, string, string|null}|null
      */
@@ -364,61 +312,55 @@ final class PhpStanExtractor implements PropertyDescriptionExtractorInterface, P
         return $this->constructorDocBlocks[$class] = [$this->getPhpDocNode($rawDocNode), $reflectionConstructor->class, PhpDocInheritance::getDeclaringTrait($reflectionConstructor)?->name];
     }
 
-    private function filterDocBlockParams(PhpDocNode $docNode, string $allowedParam): ?ParamTagValueNode
+    /**
+     * @param array<string, ?PhpDocNode> $docNodes
+     *
+     * @return \Generator<int, Type>
+     */
+    private function resolveTypes(array $docNodes, string $class, string $declaringClass, string $selfClass, ?string $parameter = null): \Generator
     {
-        foreach ($docNode->getParamTagValues() as $tagValue) {
-            if ('$'.$allowedParam === $tagValue->parameterName) {
-                return $tagValue;
+        foreach (['@phpstan-', '@psalm-', '@'] as $prefix) {
+            foreach ($docNodes as $name => $docNode) {
+                foreach ($docNode?->getTagsByName($prefix.$name) ?? [] as $tag) {
+                    $value = $tag->value;
+                    if (!$value instanceof VarTagValueNode && !$value instanceof ReturnTagValueNode && !$value instanceof ParamTagValueNode) {
+                        continue;
+                    }
+                    if ($value instanceof ParamTagValueNode && null !== $parameter && '$'.$parameter !== $value->parameterName) {
+                        continue;
+                    }
+
+                    $context = $this->contexts[$class.'/'.$declaringClass.'/'.$selfClass] ??= $this->createTypeContext($class, $declaringClass, $selfClass);
+
+                    try {
+                        yield $this->stringTypeResolver->resolve((string) $value->type, $context);
+                    } catch (ExceptionInterface $e) {
+                        if ('@' === $prefix && !$e instanceof UnsupportedException && !$e instanceof InvalidArgumentException) {
+                            throw $e;
+                        }
+                    }
+                }
             }
         }
-
-        return null;
     }
 
-    /**
-     * @return array{PhpDocNode|null, int|null, string|null, string|null, string|null}
-     */
-    private function getDocBlock(string $class, string $property): array
+    private function getTypeFromDocBlock(string $class, string $property): ?Type
     {
-        $propertyHash = $class.'::'.$property;
-
-        if (isset($this->docBlocks[$propertyHash])) {
-            return $this->docBlocks[$propertyHash];
-        }
-
-        if (1000 < \count($this->docBlocks)) {
-            // stop memory leak if there are many keys
-            $this->docBlocks = \array_slice($this->docBlocks, 500, null, true);
+        if ([$docBlock, $constructorDocBlock, $declaringClass, $selfClass] = $this->getDocBlockFromProperty($class, $property)) {
+            return $this->resolveTypes(['var' => $docBlock, 'param' => $constructorDocBlock], $class, $declaringClass, $selfClass, $property)->current()
+                ?? $this->getInheritedTypeFromProperty($class, $property);
         }
 
         $ucFirstProperty = ucfirst($property);
         $inherit = true;
 
-        if ([$docBlock, $constructorDocBlock, $source, $declaringClass, $selfClass] = $this->getDocBlockFromProperty($class, $property)) {
-            if (!$docBlock?->getTagsByName('@var') && $constructorDocBlock) {
-                $docBlock = $constructorDocBlock;
-            }
-
-            $data = [$docBlock, $source, null, $declaringClass, $selfClass];
-
-            if (!(self::PROPERTY === $source ? $docBlock->getVarTagValues() : $this->filterDocBlockParams($docBlock, $property))) {
-                $data = $this->getInheritedDocBlockFromProperty($class, $property) ?? $data;
-            }
-        } elseif ($inheritedData = $this->getInheritedDocBlockFromProperty($class, $property)) {
-            $data = $inheritedData;
-        } elseif ([$docBlock, $_, $declaringClass, $selfClass] = $this->getDocBlockFromMethod($class, $ucFirstProperty, self::ACCESSOR, $inherit)) {
-            $data = [$docBlock, self::ACCESSOR, null, $declaringClass, $selfClass];
-        } elseif ([$docBlock, $prefix, $declaringClass, $selfClass] = $this->getDocBlockFromMethod($class, $ucFirstProperty, self::MUTATOR, $inherit)) {
-            $data = [$docBlock, self::MUTATOR, $prefix, $declaringClass, $selfClass];
-        } else {
-            $data = [null, null, null, null, null];
-        }
-
-        return $this->docBlocks[$propertyHash] = $data;
+        return ($this->getInheritedTypeFromProperty($class, $property)
+            ?? $this->getTypeFromMethod($class, $ucFirstProperty, self::ACCESSOR, $inherit)
+            ?? $this->getTypeFromMethod($class, $ucFirstProperty, self::MUTATOR, $inherit)) ?: null;
     }
 
     /**
-     * @return array{?PhpDocNode, ?PhpDocNode, int, string, string}|null
+     * @return array{?PhpDocNode, ?PhpDocNode, string, string}|null
      */
     private function getDocBlockFromProperty(string $class, string $property, ?string $selfClass = null): ?array
     {
@@ -450,24 +392,19 @@ final class PhpStanExtractor implements PropertyDescriptionExtractorInterface, P
             $constructorPhpDocNode = $this->getConstructorDocBlock($reflectionProperty->class)[0] ?? null;
         }
 
-        $source = self::PROPERTY;
-        if (!$phpDocNode?->getTagsByName('@var') && $constructorPhpDocNode) {
-            $source = self::MUTATOR;
-        }
-
         if (!$phpDocNode && !$constructorPhpDocNode) {
             return null;
         }
 
-        return [$phpDocNode, $constructorPhpDocNode, $source, $reflectionProperty->class, $reflector->isTrait() ? $selfClass ?? $class : $reflectionProperty->class];
+        return [$phpDocNode, $constructorPhpDocNode, $reflectionProperty->class, $reflector->isTrait() ? $selfClass ?? $class : $reflectionProperty->class];
     }
 
     /**
      * @param bool $inherit Whether a method without a type tag of its own inherits the docblock of the method that it overrides; set to false when the native type of the accessor is more precise than the type that it inherits
      *
-     * @return array{PhpDocNode, string, string, string}|null
+     * @return Type|false|null False when the getter has its own docblock but no resolvable type, so the setter must not take precedence
      */
-    private function getDocBlockFromMethod(string $class, string $ucFirstProperty, int $type, bool &$inherit): ?array
+    private function getTypeFromMethod(string $class, string $ucFirstProperty, int $type, bool &$inherit): Type|false|null
     {
         $prefixes = self::ACCESSOR === $type ? $this->accessorPrefixes : $this->mutatorPrefixes;
         $prefix = null;
@@ -510,27 +447,26 @@ final class PhpStanExtractor implements PropertyDescriptionExtractorInterface, P
             return null;
         }
 
-        $phpDocNode = ($rawDocNode = $method->getDocComment()) ? $this->getPhpDocNode($rawDocNode) : null;
-
-        if ($inherit && !(self::ACCESSOR === $type ? $phpDocNode?->getReturnTagValues() : $phpDocNode?->getParamTagValues())) {
-            if ($inheritedDocBlock = $this->getInheritedDocBlock(self::ACCESSOR === $type ? $method : $method->getParameters()[0])) {
-                return [$inheritedDocBlock[0], $prefix, $inheritedDocBlock[3], $inheritedDocBlock[4]];
-            }
-
-            $inherit = false !== $inheritedDocBlock;
+        $resolvedType = null;
+        if ($rawDocNode = $method->getDocComment()) {
+            $name = self::ACCESSOR === $type ? 'return' : 'param';
+            $parameter = self::MUTATOR === $type && 1 < $method->getNumberOfParameters() ? $method->getParameters()[0]->name : null;
+            $resolvedType = $this->resolveTypes([$name => $this->getPhpDocNode($rawDocNode)], $class, PhpDocInheritance::getDeclaringTrait($method)?->name ?? $method->class, $method->class, $parameter)->current();
         }
 
-        if (!$phpDocNode) {
-            return null;
+        if ($inherit && !$resolvedType) {
+            $resolvedType = $this->getInheritedType($class, self::ACCESSOR === $type ? $method : $method->getParameters()[0]);
+            $inherit = false !== $resolvedType;
         }
 
-        return [$phpDocNode, $prefix, PhpDocInheritance::getDeclaringTrait($method)?->name ?? $method->class, $method->class];
+        if (!$resolvedType) {
+            return $rawDocNode ? false : null;
+        }
+
+        return self::MUTATOR === $type && \in_array($prefix, $this->arrayMutatorPrefixes, true) ? Type::list($resolvedType) : $resolvedType;
     }
 
-    /**
-     * @return array{PhpDocNode, int, null, string, string}|null
-     */
-    private function getInheritedDocBlockFromProperty(string $class, string $property): ?array
+    private function getInheritedTypeFromProperty(string $class, string $property): ?Type
     {
         try {
             $reflectionProperty = new \ReflectionProperty($class, $property);
@@ -538,15 +474,13 @@ final class PhpStanExtractor implements PropertyDescriptionExtractorInterface, P
             return null;
         }
 
-        return $this->canAccessMemberBasedOnItsVisibility($reflectionProperty) ? $this->getInheritedDocBlock($reflectionProperty) ?: null : null;
+        return $this->canAccessMemberBasedOnItsVisibility($reflectionProperty) ? $this->getInheritedType($class, $reflectionProperty) ?: null : null;
     }
 
     /**
-     * Returns the docblock that a member without a type tag of its own inherits, with the tag to read, the class where the docblock is written and the class that "self" refers to in it.
-     *
-     * @return array{PhpDocNode, int, null, string, string}|false|null False when the native type of the member is more precise than the type of the docblock
+     * @return Type|false|null False when the native type of the member is more precise than the type of the docblock
      */
-    private function getInheritedDocBlock(\ReflectionMethod|\ReflectionParameter|\ReflectionProperty $member): array|false|null
+    private function getInheritedType(string $class, \ReflectionMethod|\ReflectionParameter|\ReflectionProperty $member): Type|false|null
     {
         foreach (PhpDocInheritance::getOverriddenMembers($member) as [$overriddenMember, $docClass, $selfClass]) {
             if (!$rawDocNode = ($overriddenMember instanceof \ReflectionParameter ? $overriddenMember->getDeclaringFunction() : $overriddenMember)->getDocComment()) {
@@ -554,25 +488,24 @@ final class PhpStanExtractor implements PropertyDescriptionExtractorInterface, P
             }
 
             $docNode = $this->getPhpDocNode($rawDocNode);
-
-            [$tagValues, $source] = match (true) {
-                $overriddenMember instanceof \ReflectionMethod => [$docNode->getReturnTagValues(), self::ACCESSOR],
-                $overriddenMember instanceof \ReflectionParameter => [$this->filterDocBlockParams($docNode, $overriddenMember->name), self::MUTATOR],
-                default => [$docNode->getVarTagValues(), self::PROPERTY],
+            $name = match (true) {
+                $overriddenMember instanceof \ReflectionMethod => 'return',
+                $overriddenMember instanceof \ReflectionParameter => 'param',
+                default => 'var',
             };
 
-            if ($tagValues) {
+            foreach ($this->resolveTypes([$name => $docNode], $class, $docClass->name, $selfClass, $overriddenMember->name) as $type) {
                 if (!PhpDocInheritance::hasSameNativeType($member, $overriddenMember, $selfClass)) {
-                    return null;
+                    return $member instanceof \ReflectionMethod ? false : null;
                 }
 
-                try {
-                    $type = $this->stringTypeResolver->resolve((string) (\is_array($tagValues) ? $tagValues[0] : $tagValues)->type, $this->createTypeContext($member->getDeclaringClass()->name, $docClass->name, $selfClass));
-                } catch (UnsupportedException|InvalidArgumentException) {
-                    $type = null;
+                if (PhpDocInheritance::fitsAddedNativeType($type, $member, $overriddenMember)) {
+                    return $type;
                 }
+            }
 
-                return !$type || PhpDocInheritance::fitsAddedNativeType($type, $member, $overriddenMember) ? [$docNode, $source, null, $docClass->name, $selfClass] : false;
+            if (isset($type)) {
+                return false;
             }
         }
 

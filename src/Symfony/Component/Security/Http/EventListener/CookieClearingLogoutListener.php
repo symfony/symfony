@@ -12,6 +12,7 @@
 namespace Symfony\Component\Security\Http\EventListener;
 
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
+use Symfony\Component\HttpFoundation\Cookie;
 use Symfony\Component\Security\Http\Event\LogoutEvent;
 
 /**
@@ -38,7 +39,9 @@ class CookieClearingLogoutListener implements EventSubscriberInterface
         }
 
         foreach ($this->cookies as $cookieName => $cookieData) {
-            $response->headers->clearCookie($cookieName, $cookieData['path'], $cookieData['domain'], $cookieData['secure'] ?? false, true, $cookieData['samesite'] ?? null, $cookieData['partitioned'] ?? false);
+            // browsers reject SameSite=None, Partitioned and prefixed cookies without the "Secure" attribute, also to clear them
+            $secure = ($cookieData['secure'] ?? false) || $event->getRequest()->isSecure();
+            $response->headers->setCookie(new Cookie($cookieName, null, 1, $cookieData['path'], $cookieData['domain'], $secure ?: null, true, false, $cookieData['samesite'] ?? null, $cookieData['partitioned'] ?? false));
         }
     }
 

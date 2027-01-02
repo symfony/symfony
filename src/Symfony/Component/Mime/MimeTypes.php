@@ -3721,7 +3721,7 @@ final class MimeTypes implements MimeTypesInterface
         'wmlc' => ['application/vnd.wap.wmlc'],
         'wmls' => ['text/vnd.wap.wmlscript'],
         'wmlsc' => ['application/vnd.wap.wmlscriptc'],
-        'wmv' => ['audio/x-ms-wmv', 'video/x-ms-wmv'],
+        'wmv' => ['video/x-ms-wmv', 'audio/x-ms-wmv'],
         'wmx' => ['application/x-ms-asx', 'audio/x-ms-asx', 'video/x-ms-wax', 'video/x-ms-wmx', 'video/x-ms-wvx'],
         'wmz' => ['application/x-ms-wmz', 'application/x-msmetafile'],
         'woff' => ['application/font-woff', 'application/x-font-woff', 'font/woff'],

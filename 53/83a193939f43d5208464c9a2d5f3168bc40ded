@@ -1,0 +1,19 @@
+---------------------------------------------------------------------------
+
+by saiprasadveluru139 at 2027-01-02T01:52:46Z
+
+Thanks for the review, you are right. A string marker only moves the collision, since the marker itself is a possible string choice.
+
+I have reworked the fix along the lines you suggested. generateHash() now tags every node by type before serialize(): an object becomes ['object', $id], an array becomes ['array', [...]] and a scalar becomes ['value', $v]. A user supplied array is tagged as an array node, so it cannot reproduce an object node either. I added a test with the string case from your example, next to the integer case from the report.
+
+I also moved the PR from 6.4 to 7.4, as carsonbot flagged that 6.4 is no longer maintained. The branch is rebuilt on 7.4 and the diff is the same two files.
+
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2027-01-02T05:02:16Z
+
+Thank you @saiprasadveluru139, and thanks @muhammadrauf786 for the review! You're right that a string isn't a safe marker.
+
+I pushed a shorter version. The id is now in an object. This can't clash either, because all the other objects are replaced.
+
+Tagging every value also made the key of a large list of strings or integers more than twice as slow to compute. With the object, these lists cost the same as before.

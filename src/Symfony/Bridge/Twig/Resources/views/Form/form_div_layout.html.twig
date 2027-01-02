@@ -353,8 +353,8 @@
     {%- if compound and label is not same as(false) and attr['aria-label'] is not defined -%}
         {%- set group_attr = {role: attr.role|default('group'), 'aria-labelledby': attr['aria-labelledby']|default(label_attr.id|default(id ~ '-label'))} -%}
     {%- endif -%}
+    {%- set aria_describedby = attr['aria-describedby']|default ? [attr['aria-describedby']] : [] -%}
     {%- set attr = group_attr -%}
-    {%- set aria_describedby = [] -%}
     {%- if help -%}
         {%- set aria_describedby = aria_describedby|merge([id ~ '_help']) -%}
     {%- endif -%}

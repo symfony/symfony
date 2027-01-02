@@ -526,6 +526,24 @@ abstract class AbstractLayoutTestCase extends FormLayoutTestCase
         );
     }
 
+    #[TestWith([TextType::class])]
+    #[TestWith(['Symfony\Component\Form\Extension\Core\Type\CheckboxType'])]
+    #[TestWith(['Symfony\Component\Form\Extension\Core\Type\RadioType'])]
+    #[TestWith([ChoiceType::class, ['choices' => ['foo' => 'bar'], 'expanded' => true]])]
+    public function testCustomDescriptionIsKept(string $type, array $options = [])
+    {
+        $form = $this->factory->createNamed('name', $type, null, $options + ['attr' => ['aria-describedby' => 'foo']]);
+
+        $this->assertMatchesXpath($this->renderRow($form->createView()), '//*[@id="name"][@aria-describedby="foo"]');
+        $this->assertMatchesXpath($this->renderRow($form->createView(), ['help' => 'Help']), '//*[@id="name"][@aria-describedby="foo name_help"]');
+
+        $form->addError(new FormError('[trans]Error[/trans]'));
+
+        // the Bootstrap 4 themes don't link the errors
+        $this->assertMatchesXpath($this->renderRow($form->createView()), '//*[@id="name"][@aria-describedby="foo" or @aria-describedby="foo name_error1"]');
+        $this->assertMatchesXpath($this->renderRow($form->createView(), ['help' => 'Help']), '//*[@id="name"][@aria-describedby="foo name_help" or @aria-describedby="foo name_help name_error1"]');
+    }
+
     public function testErrors()
     {
         $form = $this->factory->createNamed('name', 'Symfony\Component\Form\Extension\Core\Type\TextType');

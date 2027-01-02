@@ -31,9 +31,10 @@ col-sm-2
     {%- if compound and label is not same as(false) and attr['aria-label'] is not defined -%}
         {%- set group_attr = {role: attr.role|default('group'), 'aria-labelledby': attr['aria-labelledby']|default(label_attr.id|default(id ~ '-label'))} -%}
     {%- endif -%}
+    {%- set aria_describedby = attr['aria-describedby']|default -%}
     {%- set attr = group_attr -%}
     {%- if help -%}
-        {%- set attr = attr|merge({'aria-describedby': id ~ '_help'}) -%}
+        {%- set attr = attr|merge({'aria-describedby': (aria_describedby ~ ' ' ~ id ~ '_help')|trim}) -%}
     {%- endif -%}
     {%- if errors|length > 0 -%}
         {%- set attr = attr|merge({'aria-invalid': 'true'}) -%}
@@ -52,7 +53,7 @@ col-sm-2
 {% block fieldset_form_row -%}
     {%- set widget_attr = {} -%}
     {%- if help -%}
-        {%- set widget_attr = {attr: {'aria-describedby': id ~ '_help'}} -%}
+        {%- set widget_attr = {attr: {'aria-describedby': (attr['aria-describedby']|default ~ ' ' ~ id ~ '_help')|trim}} -%}
     {%- endif -%}
     {%- if errors|length > 0 -%}
         {%- set widget_attr = {attr: widget_attr.attr|default({})|merge({'aria-invalid': 'true'})} -%}
@@ -96,7 +97,7 @@ col-sm-10
 {% block checkbox_row -%}
     {%- set widget_attr = {} -%}
     {%- if help -%}
-        {%- set widget_attr = {attr: {'aria-describedby': id ~ '_help'}} -%}
+        {%- set widget_attr = {attr: {'aria-describedby': (attr['aria-describedby']|default ~ ' ' ~ id ~ '_help')|trim}} -%}
     {%- endif -%}
     {%- if errors|length > 0 -%}
         {%- set widget_attr = {attr: widget_attr.attr|default({})|merge({'aria-invalid': 'true'})} -%}

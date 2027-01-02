@@ -284,9 +284,10 @@
     {%- if compound is defined and compound -%}
         {%- set element = 'fieldset' -%}
     {%- endif -%}
+    {%- set aria_describedby = attr['aria-describedby']|default -%}
     {%- set attr = {} -%}
     {%- if help -%}
-        {%- set attr = attr|merge({'aria-describedby': id ~ '_help'}) -%}
+        {%- set attr = attr|merge({'aria-describedby': (aria_describedby ~ ' ' ~ id ~ '_help')|trim}) -%}
     {%- endif -%}
     {%- if errors|length > 0 -%}
         {%- set attr = attr|merge({'aria-invalid': 'true'}) -%}

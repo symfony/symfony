@@ -19,6 +19,8 @@ use Symfony\Component\Console\Formatter\WrappableOutputFormatterInterface;
 use Symfony\Component\Console\Output\BufferedOutput;
 use Symfony\Component\Console\Output\ConsoleSectionOutput;
 use Symfony\Component\Console\Output\OutputInterface;
+use Symfony\Component\Console\Output\StreamOutput;
+use Symfony\Component\Console\Terminal;
 
 /**
  * Provides helpers to display a table.
@@ -52,6 +54,8 @@ class Table
     private array $columnWidths = [];
     private array $configuredColumnWidths = [];
     private array $columnMaxWidths = [];
+    private array $optionalColumns = [];
+    private ?int $maxWidth = null;
     private array $renderedLines = [];
     private array $tagStyles = [];
     private ?\WeakMap $cellLines = null;
@@ -175,6 +179,35 @@ class Table
         }
 
         $this->columnMaxWidths[$columnIndex] = $width;
+
+        return $this;
+    }
+
+    /**
+     * Sets the zero-based indices of columns that may be hidden to fit the table width.
+     *
+     * Required columns are always shown. Optional columns are kept from left to right as space permits.
+     * Only StreamOutput connected to a terminal detects the width automatically.
+     * With SymfonyStyle, use $io->createTable() or pass an explicit width.
+     *
+     * @param int[] $columns
+     *
+     * @return $this
+     */
+    public function setOptionalColumns(array $columns, ?int $maxWidth = null): static
+    {
+        foreach ($columns as $column) {
+            if (!\is_int($column) || $column < 0) {
+                throw new InvalidArgumentException('Optional column indices must be non-negative integers.');
+            }
+        }
+
+        if (null !== $maxWidth && $maxWidth < 1) {
+            throw new InvalidArgumentException('The maximum table width must be positive or null.');
+        }
+
+        $this->optionalColumns = array_fill_keys($columns, true);
+        $this->maxWidth = $maxWidth;
 
         return $this;
     }
@@ -351,6 +384,24 @@ class Table
             return;
         }
 
+        if (null === $maxWidth = $this->getMaxWidth()) {
+            $this->doRender(null);
+        } else {
+            (clone $this)->doRender($maxWidth);
+        }
+    }
+
+    private function getMaxWidth(): ?int
+    {
+        if (!$this->optionalColumns) {
+            return null;
+        }
+
+        return $this->maxWidth ?? ($this->output instanceof StreamOutput && stream_isatty($this->output->getStream()) ? (new Terminal())->getWidth() : null);
+    }
+
+    private function doRender(?int $maxWidth): void
+    {
         $divider = new TableSeparator();
         $isCellWithColspan = static fn ($cell) => $cell instanceof TableCell && $cell->getColspan() >= 2;
 
@@ -428,8 +479,41 @@ class Table
 
         $this->calculateNumberOfColumns($rows);
 
-        $rowGroups = $this->buildTableRows($rows);
-        $this->calculateColumnsWidth($rowGroups);
+        $hidden = [];
+        if (null !== $maxWidth && $this->numberOfColumns) {
+            $hidden = array_intersect_key(array_flip(range(0, $this->numberOfColumns - 1)), $this->optionalColumns);
+            foreach (array_keys($hidden) as $column) {
+                unset($hidden[$column]);
+                foreach ((clone $this)->buildLines($rows, $hidden, $divider) as $line) {
+                    if (Helper::width(Helper::removeDecoration($this->output->getFormatter(), $line)) > $maxWidth) {
+                        $hidden[$column] = true;
+                        break;
+                    }
+                }
+            }
+
+            if (\count($hidden) === $this->numberOfColumns) {
+                return;
+            }
+        }
+
+        foreach ($this->buildLines($rows, $hidden, $divider) as $line) {
+            if (null !== $line) {
+                $this->output->writeln($line);
+            }
+        }
+
+        $this->cleanup();
+    }
+
+    /**
+     * @return iterable<string|null>
+     */
+    private function buildLines(array $rows, array $hidden, TableSeparator $divider): iterable
+    {
+        $horizontal = self::DISPLAY_ORIENTATION_HORIZONTAL === $this->displayOrientation;
+        $vertical = self::DISPLAY_ORIENTATION_VERTICAL === $this->displayOrientation;
+        $rowGroups = $this->prepareRows($rows, $hidden);
 
         $isMarkdown = self::$styles['markdown'] === $this->style;
         // a markdown table must start with a header row, so one is added when the table has none
@@ -470,18 +554,18 @@ class Table
                 }
 
                 if ($needsMarkdownHeader) {
-                    $this->renderRow(array_fill(0, $this->numberOfColumns, ''), $this->style->getCellHeaderFormat());
-                    $this->renderRowSeparator(self::SEPARATOR_TOP_BOTTOM);
+                    yield $this->renderRow(array_fill(0, $this->numberOfColumns, ''), $this->style->getCellHeaderFormat());
+                    yield $this->renderRowSeparator(self::SEPARATOR_TOP_BOTTOM);
                     $needsMarkdownHeader = false;
                     $isFirstRow = false;
                 }
 
                 for (; $pendingSeparators > 0; --$pendingSeparators) {
-                    $this->renderRowSeparator(self::SEPARATOR_MID, null, null, $previousRow, $row);
+                    yield $this->renderRowSeparator(self::SEPARATOR_MID, null, null, $previousRow, $row);
                 }
 
                 if ($isHeader && !$isHeaderSeparatorRendered && $this->style->displayOutsideBorder()) {
-                    $this->renderRowSeparator(
+                    yield $this->renderRowSeparator(
                         self::SEPARATOR_TOP,
                         $hasTitle ? $this->headerTitle : null,
                         $hasTitle ? $this->style->getHeaderTitleFormat() : null,
@@ -493,7 +577,7 @@ class Table
                 }
 
                 if ($isFirstRow) {
-                    $this->renderRowSeparator(
+                    yield $this->renderRowSeparator(
                         $horizontal || !array_filter($this->headers) ? self::SEPARATOR_TOP : self::SEPARATOR_TOP_BOTTOM,
                         $hasTitle ? $this->headerTitle : null,
                         $hasTitle ? $this->style->getHeaderTitleFormat() : null,
@@ -510,14 +594,14 @@ class Table
                 }
 
                 if ($horizontal) {
-                    $this->renderRow($row, $this->style->getCellRowFormat(), $this->style->getCellHeaderFormat());
+                    yield $this->renderRow($row, $this->style->getCellRowFormat(), $this->style->getCellHeaderFormat());
                 } else {
-                    $this->renderRow($row, $isHeader ? $this->style->getCellHeaderFormat() : $this->style->getCellRowFormat());
+                    yield $this->renderRow($row, $isHeader ? $this->style->getCellHeaderFormat() : $this->style->getCellRowFormat());
                 }
 
                 if ($isMarkdown && $isHeader) {
                     // a markdown table has a single header row, so the next header rows are rendered as body rows
-                    $this->renderRowSeparator(self::SEPARATOR_TOP_BOTTOM);
+                    yield $this->renderRowSeparator(self::SEPARATOR_TOP_BOTTOM);
                     $isHeader = false;
                 }
 
@@ -526,14 +610,12 @@ class Table
         }
 
         for (; $pendingSeparators > 0; --$pendingSeparators) {
-            $this->renderRowSeparator(self::SEPARATOR_MID, null, null, $previousRow);
+            yield $this->renderRowSeparator(self::SEPARATOR_MID, null, null, $previousRow);
         }
 
         if ($this->getStyle()->displayOutsideBorder()) {
-            $this->renderRowSeparator(self::SEPARATOR_BOTTOM, $this->footerTitle, $this->style->getFooterTitleFormat(), $previousRow);
+            yield $this->renderRowSeparator(self::SEPARATOR_BOTTOM, $this->footerTitle, $this->style->getFooterTitleFormat(), $previousRow);
         }
-
-        $this->cleanup();
     }
 
     /**
@@ -543,15 +625,15 @@ class Table
      *
      *     +-----+-----------+-------+
      */
-    private function renderRowSeparator(int $type = self::SEPARATOR_MID, ?string $title = null, ?string $titleFormat = null, ?array $rowAbove = null, ?array $rowBelow = null): void
+    private function renderRowSeparator(int $type = self::SEPARATOR_MID, ?string $title = null, ?string $titleFormat = null, ?array $rowAbove = null, ?array $rowBelow = null): ?string
     {
         if (!$count = $this->numberOfColumns) {
-            return;
+            return null;
         }
 
         $borders = $this->style->getBorderChars();
         if (!$borders[0] && !$borders[2] && !$this->style->getCrossingChar()) {
-            return;
+            return null;
         }
 
         $crossings = $this->style->getCrossingChars();
@@ -614,7 +696,7 @@ class Table
             }
         }
 
-        $this->output->writeln(\sprintf($this->style->getBorderFormat(), $markup));
+        return \sprintf($this->style->getBorderFormat(), $markup);
     }
 
     /**
@@ -634,7 +716,7 @@ class Table
      *
      *     | 9971-5-0210-0 | A Tale of Two Cities  | Charles Dickens  |
      */
-    private function renderRow(array $row, string $cellFormat, ?string $firstCellFormat = null): void
+    private function renderRow(array $row, string $cellFormat, ?string $firstCellFormat = null): string
     {
         $rowContent = $this->renderColumnSeparator(self::BORDER_OUTSIDE);
         $columns = $this->getRowColumns($row);
@@ -647,7 +729,8 @@ class Table
             }
             $rowContent .= $this->renderColumnSeparator($last === $i ? self::BORDER_OUTSIDE : self::BORDER_INSIDE);
         }
-        $this->output->writeln($rowContent);
+
+        return $rowContent;
     }
 
     /**
@@ -709,7 +792,29 @@ class Table
         $this->numberOfColumns = max($columns);
     }
 
-    private function buildTableRows(array $rows): TableRows
+    private function prepareRows(array $rows, array $hidden): TableRows
+    {
+        if ($hidden) {
+            $columns = array_values(array_diff_key(range(0, $this->numberOfColumns - 1), $hidden));
+            foreach (['columnStyles', 'columnWidths', 'configuredColumnWidths', 'columnMaxWidths'] as $property) {
+                $values = $this->$property;
+                $this->$property = [];
+                foreach ($columns as $index => $original) {
+                    if (isset($values[$original])) {
+                        $this->{$property}[$index] = $values[$original];
+                    }
+                }
+            }
+        }
+
+        $groups = $this->buildTableRows($rows, $hidden);
+        $this->numberOfColumns -= \count($hidden);
+        $this->calculateColumnsWidth($groups);
+
+        return $groups;
+    }
+
+    private function buildTableRows(array $rows, array $hidden): TableRows
     {
         /** @var WrappableOutputFormatterInterface $formatter */
         $formatter = $this->output->getFormatter();
@@ -718,6 +823,9 @@ class Table
         $unmergedRows = [];
         for ($rowKey = 0; $rowKey < \count($rows); ++$rowKey) {
             $rows = $this->fillNextRows($rows, $rowKey);
+            if ($hidden && $rows[$rowKey] && !$rows[$rowKey] instanceof TableSeparator) {
+                $rows[$rowKey] = $this->filterColumns($rows[$rowKey], $hidden);
+            }
 
             // Remove any new line breaks and replace it with a new line
             $firstColumn = $colspan = 0;
@@ -1115,6 +1223,36 @@ class Table
         unset($this->numberOfColumns);
     }
 
+    private function filterColumns(array $row, array $hidden): array
+    {
+        $visible = [];
+        $column = 0;
+        foreach ($row as $cell) {
+            $span = $cell instanceof TableCell ? $cell->getColspan() : 1;
+            $remaining = 0;
+            for ($i = 0; $i < $span; ++$i) {
+                if (!isset($hidden[$column++])) {
+                    ++$remaining;
+                }
+            }
+            if (!$remaining) {
+                continue;
+            }
+
+            if ($cell instanceof TableCell && $remaining !== $span) {
+                $options = ['colspan' => $remaining, 'rowspan' => $cell->getRowspan(), 'style' => $cell->getStyle()];
+                $replacement = $cell instanceof TableSeparator ? new TableSeparator($options) : new TableCell((string) $cell, $options);
+                if (isset($this->cellLines[$cell])) {
+                    $this->cellLines[$replacement] = true;
+                }
+                $cell = $replacement;
+            }
+            $visible[] = $cell;
+        }
+
+        return $visible ?: [''];
+    }
+
     /**
      * @return array<string, TableStyle>
      */
@@ -1188,12 +1326,15 @@ class Table
     {
         $output = $this->output;
         $buffer = new BufferedOutput($output->getVerbosity(), true, $output->getFormatter());
+        $maxWidth = $this->maxWidth;
+        $this->maxWidth = $this->getMaxWidth();
         $this->output = $buffer;
 
         try {
             $this->render();
         } finally {
             $this->output = $output;
+            $this->maxWidth = $maxWidth;
         }
 
         return preg_split('/(?<=\n)/', $buffer->fetch(), -1, \PREG_SPLIT_NO_EMPTY) ?: [];

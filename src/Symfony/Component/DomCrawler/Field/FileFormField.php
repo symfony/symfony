@@ -98,6 +98,16 @@ class FileFormField extends FormField
     }
 
     /**
+     * Returns true if PHP receives all the files that are selected with the input.
+     *
+     * @internal
+     */
+    public function isMultiple(): bool
+    {
+        return $this->node->hasAttribute('multiple') && str_ends_with($this->name, '[]');
+    }
+
+    /**
      * Initializes the form field.
      *
      * @throws \LogicException When node type is incorrect

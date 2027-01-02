@@ -820,6 +820,47 @@ class FormTest extends TestCase
         $this->assertEquals(['size' => ['error' => ['name' => '', 'type' => '', 'tmp_name' => '', 'error' => 4, 'size' => 0]]], $form->getPhpFiles(), '->getPhpFiles() int conversion does not collide with file names');
     }
 
+    public function testMultipleFileInputSendsEachUploadedFile()
+    {
+        $form = $this->createForm('<form method="post"><input type="file" name="album[photos][]" multiple><input type="file" name="album[cover]"><input type="submit"></form>');
+
+        $form['album[photos][0]']->upload(__DIR__.'/Fixtures/no-extension');
+        $form['album[photos][1]']->upload(__FILE__);
+
+        $files = $form->getPhpFiles()['album'];
+        $this->assertSame(['no-extension', 'FormTest.php'], array_column($files['photos'], 'name'));
+        $this->assertSame([filesize(__DIR__.'/Fixtures/no-extension'), filesize(__FILE__)], array_column($files['photos'], 'size'));
+        $this->assertSame('', $files['cover']['name']);
+    }
+
+    public function testSetValuesUploadsEachFileOfMultipleFileInput()
+    {
+        $form = $this->createForm('<form method="post"><input type="file" name="photos[]" multiple><input type="submit"></form>');
+
+        $form->setValues(['photos' => [__FILE__, __DIR__.'/Fixtures/no-extension', __FILE__]]);
+
+        $this->assertSame(['FormTest.php', 'no-extension', 'FormTest.php'], array_column($form->getPhpFiles()['photos'], 'name'));
+    }
+
+    #[TestWith(['<input type="file" name="photos[]">', 'photos[1]', '1'])]
+    #[TestWith(['<input type="file" name="photos[]" multiple>', 'photos[2]', '2'])]
+    #[TestWith(['<input type="file" name="photos[]" multiple>', 'photos[main]', 'main'])]
+    #[TestWith(['<input type="file" name="photos[0]" multiple>', 'photos[1]', '1'])]
+    #[TestWith(['<input type="file" name="photos[main]" multiple>', 'photos[1]', '1'])]
+    #[TestWith(['<input type="file" name="photos" multiple>', 'photos[0]', '0'])]
+    #[TestWith(['<input type="email" name="photos[]" multiple>', 'photos[1]', '1'])]
+    public function testFilesThatTheInputDoesNotSendAreUnreachable(string $input, string $name, string $path)
+    {
+        $form = $this->createForm('<form method="post">'.$input.'<input type="submit"></form>');
+
+        $this->assertFalse($form->has($name));
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage(\sprintf('Unreachable field "%s".', $path));
+
+        $form->get($name);
+    }
+
     #[DataProvider('provideGetUriValues')]
     public function testGetUri($message, $form, $values, $uri, $method = null)
     {

@@ -23,6 +23,7 @@ use Symfony\Component\AssetMapper\ImportMap\ImportMapManager;
 use Symfony\Component\AssetMapper\ImportMap\ImportMapType;
 use Symfony\Component\AssetMapper\ImportMap\PackageRequireOptions;
 use Symfony\Component\AssetMapper\ImportMap\RemotePackageDownloader;
+use Symfony\Component\AssetMapper\ImportMap\RemotePackageStorage;
 use Symfony\Component\AssetMapper\ImportMap\Resolver\PackageResolverInterface;
 use Symfony\Component\AssetMapper\ImportMap\Resolver\ResolvedImportMapPackage;
 use Symfony\Component\AssetMapper\MappedAsset;
@@ -409,6 +410,96 @@ class ImportMapManagerTest extends TestCase
         $this->assertFileExists(self::$writableRoot.'/assets/vendor/bootstrap.css');
     }
 
+    #[DataProvider('provideChangesWhoseDownloadFails')]
+    public function testImportMapAndDownloadedFilesAreKeptWhenDownloadingFails(\Closure $change)
+    {
+        $this->packageResolver = $this->createStub(PackageResolverInterface::class);
+        $this->packageResolver->method('resolvePackages')->willReturnCallback(static fn (array $packages) => \array_map(static fn ($package) => new ResolvedImportMapPackage($package, '4.5.6', ImportMapType::JS), array_values($packages)));
+        $this->packageResolver->method('downloadPackages')->willThrowException(new RuntimeException('Error 404 downloading packages from jsDelivr.'));
+        $manager = $this->createImportMapManagerWithFiles();
+
+        $importMap = "<?php return ['lodash' => ['version' => '1.2.3'], 'cowsay' => ['version' => '1.2.3']];";
+        $this->writeFile('importmap.php', $importMap);
+        $this->writeFile('assets/vendor/lodash/lodash.index.js', 'lodash contents');
+
+        try {
+            $change($manager);
+            $this->fail('An exception should have been thrown.');
+        } catch (RuntimeException $e) {
+            $this->assertSame('Error 404 downloading packages from jsDelivr.', $e->getMessage());
+        }
+
+        $this->assertStringEqualsFile(self::$writableRoot.'/importmap.php', $importMap);
+        $this->assertFileExists(self::$writableRoot.'/assets/vendor/lodash/lodash.index.js');
+    }
+
+    public static function provideChangesWhoseDownloadFails(): iterable
+    {
+        yield 'require' => [static fn (ImportMapManager $manager) => $manager->require([new PackageRequireOptions('bootstrap')])];
+        yield 'update' => [static fn (ImportMapManager $manager) => $manager->update()];
+    }
+
+    public function testRemoveWhenAnotherPackageCannotBeDownloaded()
+    {
+        $this->packageResolver = $this->createStub(PackageResolverInterface::class);
+        $this->packageResolver->method('downloadPackages')->willThrowException(new RuntimeException('Error 404 downloading packages from jsDelivr.'));
+        $manager = $this->createImportMapManagerWithFiles();
+
+        $this->writeFile('importmap.php', "<?php return ['lodash' => ['version' => '1.2.3'], 'cowsay' => ['version' => '1.2.3']];");
+
+        try {
+            $manager->remove(['lodash']);
+            $this->fail('An exception should have been thrown.');
+        } catch (RuntimeException $e) {
+            $this->assertSame('Error 404 downloading packages from jsDelivr.', $e->getMessage());
+        }
+
+        $this->assertSame(['cowsay' => ['version' => '1.2.3']], include self::$writableRoot.'/importmap.php');
+    }
+
+    public function testRemoveKeepsTheFilesThatAnotherPackageImports()
+    {
+        $this->packageResolver = $this->createStub(PackageResolverInterface::class);
+        $this->packageResolver->method('downloadPackages')->willReturnCallback(static fn (array $entries) => \array_map(static fn ($entry) => ['content' => $entry->importName, 'dependencies' => [], 'extraFiles' => 'theme/all.css' === $entry->importName ? ['/base.css' => 'theme/base.css'] : []], $entries));
+        $manager = $this->createImportMapManagerWithFiles();
+
+        $this->writeFile('importmap.php', "<?php return ['theme/all.css' => ['version' => '1.2.3', 'type' => 'css'], 'theme/base.css' => ['version' => '1.2.3', 'type' => 'css']];");
+        $this->writeFile('assets/vendor/theme/all.css', 'theme/all.css');
+        $this->writeFile('assets/vendor/theme/base.css', 'theme/base.css');
+        $this->writeFile('assets/vendor/installed.php', "<?php return ['theme/all.css' => ['version' => '1.2.3', 'dependencies' => [], 'extraFiles' => ['/base.css']], 'theme/base.css' => ['version' => '1.2.3', 'dependencies' => [], 'extraFiles' => []]];");
+
+        $manager->remove(['theme/base.css']);
+
+        $this->assertStringEqualsFile(self::$writableRoot.'/assets/vendor/theme/base.css', 'theme/base.css');
+    }
+
+    public function testFilesThatAreStillUsedAreNotDeleted()
+    {
+        $this->packageResolver = $this->createStub(PackageResolverInterface::class);
+        $this->packageResolver->method('resolvePackages')->willReturnCallback(static fn (array $packages) => \array_map(static fn ($package) => new ResolvedImportMapPackage($package, '4.5.6', 'theme/main' === $package->packageModuleSpecifier ? ImportMapType::CSS : ImportMapType::JS), array_values($packages)));
+        $this->packageResolver->method('downloadPackages')->willReturnCallback(static fn (array $entries) => \array_map(static fn () => ['content' => 'new contents', 'dependencies' => [], 'extraFiles' => []], $entries));
+        $manager = $this->createImportMapManagerWithFiles();
+
+        $this->writeFile('importmap.php', "<?php return ['lodash' => ['version' => '1.2.3'], 'alias' => ['version' => '1.2.3', 'package_specifier' => 'lodash'], 'theme/main' => ['version' => '1.2.3']];");
+        $this->writeFile('assets/vendor/lodash/lodash.index.js', 'lodash contents');
+        $this->writeFile('assets/vendor/theme/main.js', 'theme contents');
+
+        $manager->update();
+
+        $this->assertStringEqualsFile(self::$writableRoot.'/assets/vendor/lodash/lodash.index.js', 'new contents');
+        $this->assertStringEqualsFile(self::$writableRoot.'/assets/vendor/theme/main.css', 'new contents');
+        $this->assertFileDoesNotExist(self::$writableRoot.'/assets/vendor/theme/main.js');
+
+        $manager->remove(['alias']);
+
+        $this->assertFileExists(self::$writableRoot.'/assets/vendor/lodash/lodash.index.js');
+
+        $manager->remove(['lodash']);
+
+        $this->assertFileDoesNotExist(self::$writableRoot.'/assets/vendor/lodash/lodash.index.js');
+        $this->assertSame(['theme/main' => ['version' => '4.5.6', 'type' => 'css']], include self::$writableRoot.'/importmap.php');
+    }
+
     public function testUpdateWithSpecificPackages()
     {
         $this->packageResolver = $this->createMock(PackageResolverInterface::class);
@@ -646,6 +737,16 @@ class ImportMapManagerTest extends TestCase
             ->method('getEntries')
             ->willReturn(new ImportMapEntries($importMapEntries))
         ;
+    }
+
+    private function createImportMapManagerWithFiles(): ImportMapManager
+    {
+        $assetMapper = $this->createStub(AssetMapperInterface::class);
+        $assetMapper->method('getAsset')->willReturnCallback(static fn (string $path) => new MappedAsset(basename($path), $path));
+        $storage = new RemotePackageStorage(self::$writableRoot.'/assets/vendor');
+        $configReader = new ImportMapConfigReader(self::$writableRoot.'/importmap.php', $storage);
+
+        return new ImportMapManager($assetMapper, $configReader, new RemotePackageDownloader($storage, $configReader, $this->packageResolver), $this->packageResolver);
     }
 
     private function writeFile(string $filename, string $content): void

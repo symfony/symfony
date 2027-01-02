@@ -39,6 +39,7 @@ use Symfony\Component\TypeInfo\Exception\LogicException as TypeInfoLogicExceptio
 use Symfony\Component\TypeInfo\Type;
 use Symfony\Component\TypeInfo\Type\BuiltinType;
 use Symfony\Component\TypeInfo\Type\CollectionType;
+use Symfony\Component\TypeInfo\Type\GenericType;
 use Symfony\Component\TypeInfo\Type\IntersectionType;
 use Symfony\Component\TypeInfo\Type\NullableType;
 use Symfony\Component\TypeInfo\Type\ObjectType;
@@ -964,6 +965,11 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
             if ($candidate instanceof UnionType) {
                 array_unshift($queue, ...$candidate->getTypes());
                 continue;
+            }
+
+            if ($candidate instanceof IntersectionType) {
+                // a collection is built from its elements, whatever else it implements, e.g. "Collection<int, Foo>&Selectable<int, Foo>"
+                $candidate = array_find($candidate->getTypes(), static fn (Type $t): bool => $t instanceof CollectionType && $t->getWrappedType() instanceof GenericType && $t->isIdentifiedBy(\Traversable::class)) ?? $candidate;
             }
 
             $types[] = $candidate;

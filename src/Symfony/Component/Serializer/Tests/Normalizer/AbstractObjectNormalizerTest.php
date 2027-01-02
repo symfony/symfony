@@ -2735,6 +2735,17 @@ class AbstractObjectNormalizerTest extends TestCase
         $normalizer->denormalize(['intersection' => ['foo' => 'bar']], DummyWithIntersectionTypes::class);
     }
 
+    public function testDenormalizeCollectionInIntersectionType()
+    {
+        $extractor = new PropertyInfoExtractor([], [new PhpStanExtractor(), new ReflectionExtractor()]);
+        $serializer = new Serializer([new ArrayDenormalizer(), new ObjectNormalizer(null, null, null, $extractor)]);
+
+        $items = $serializer->denormalize(['items' => [['value' => 'foo'], ['value' => 'bar']]], DummyWithCollectionInIntersectionType::class)->getItems();
+
+        $this->assertContainsOnlyInstancesOf(DummyDtoItem::class, $items);
+        $this->assertSame(['foo', 'bar'], array_column($items->getArrayCopy(), 'value'));
+    }
+
     public function testDenormalizeIntersectionTypesCollectsErrors()
     {
         if (!method_exists(PropertyInfoExtractor::class, 'getType')) {
@@ -3626,6 +3637,26 @@ class DummyWithIntersectionTypes
     public DummyDnfInterfaceA&DummyDnfInterfaceB $intersection;
     public (DummyDnfInterfaceA&DummyDnfInterfaceB)|null $nullable = null;
     public (DummyDnfInterfaceA&DummyDnfInterfaceB)|string $value;
+}
+
+class DummyWithCollectionInIntersectionType
+{
+    /** @var \ArrayObject&\IteratorAggregate<int, DummyDtoItem> */
+    private \ArrayObject $items;
+
+    public function getItems(): \ArrayObject
+    {
+        return $this->items ??= new \ArrayObject();
+    }
+
+    public function addItem(DummyDtoItem $item): void
+    {
+        $this->getItems()->append($item);
+    }
+
+    public function removeItem(DummyDtoItem $item): void
+    {
+    }
 }
 
 /**

@@ -13,7 +13,9 @@ namespace Symfony\Component\Process\Tests;
 
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\PreserveGlobalState;
 use PHPUnit\Framework\Attributes\RequiresPhpExtension;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Process\Exception\InvalidArgumentException;
@@ -723,8 +725,8 @@ class ProcessTest extends TestCase
 
     #[RequiresPhpExtension('pcntl')]
     #[RequiresPhpExtension('posix')]
-    #[\PHPUnit\Framework\Attributes\RunInSeparateProcess]
-    #[\PHPUnit\Framework\Attributes\PreserveGlobalState(false)]
+    #[RunInSeparateProcess]
+    #[PreserveGlobalState(false)]
     #[TestWith(['STDOUT'])]
     #[TestWith(['STDERR'])]
     public function testIncompleteOutputIsReported(string $stream)
@@ -1187,6 +1189,56 @@ class ProcessTest extends TestCase
             $this->assertFalse($e->isGeneralTimeout());
             $this->assertEquals(0.1, $e->getExceededTimeout());
         }
+    }
+
+    #[RunInSeparateProcess]
+    #[PreserveGlobalState(false)]
+    public function testTimeoutsAreNotExceededWhenTheSystemClockMovesForward()
+    {
+        $GLOBALS['system_clock_step'] = 3600;
+        require __DIR__.'/Fixtures/system_clock.php';
+
+        $process = $this->getProcessForCode('echo \'foo\'; usleep(100000); echo \'bar\';');
+        $process->setTimeout(60);
+        $process->setIdleTimeout(60);
+
+        $this->assertSame(0, $process->run());
+        $this->assertSame('foobar', $process->getOutput());
+    }
+
+    #[RunInSeparateProcess]
+    #[PreserveGlobalState(false)]
+    #[TestWith([0.1, null])]
+    #[TestWith([null, 0.1])]
+    public function testTimeoutsAreExceededWhenTheSystemClockMovesBackward(?float $timeout, ?float $idleTimeout)
+    {
+        $GLOBALS['system_clock_step'] = -3600;
+        require __DIR__.'/Fixtures/system_clock.php';
+
+        $process = $this->getProcessForCode('sleep(3);');
+        $process->setTimeout($timeout);
+        $process->setIdleTimeout($idleTimeout);
+
+        $this->expectException(ProcessTimedOutException::class);
+        $process->run();
+    }
+
+    #[RequiresPhpExtension('pcntl')]
+    #[RunInSeparateProcess]
+    #[PreserveGlobalState(false)]
+    public function testStopTimeoutIsExceededWhenTheSystemClockMovesBackward()
+    {
+        $GLOBALS['system_clock_step'] = -3600;
+        require __DIR__.'/Fixtures/system_clock.php';
+
+        $process = $this->getProcess([self::$phpBin, __DIR__.'/NonStopableProcess.php', 30]);
+        $process->start();
+        $process->waitUntil(static fn ($type, $output) => str_contains($output, 'received'));
+
+        $start = hrtime(true);
+        $process->stop(0.1);
+
+        $this->assertLessThan(15, (hrtime(true) - $start) / 1e9);
     }
 
     public function testIdleTimeoutNotExceededWhenOutputIsSent()

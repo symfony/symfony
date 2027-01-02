@@ -73,6 +73,9 @@ class Process implements \IteratorAggregate
     private $input;
     private ?float $starttime = null;
     private ?float $lastOutputTime = null;
+    // The timeouts are measured with a monotonic clock, as the system clock can be changed while the process runs
+    private float $monotonicStartTime;
+    private float $monotonicLastOutputTime;
     private ?float $timeout = null;
     private ?float $idleTimeout = null;
     private ?int $exitcode = null;
@@ -324,6 +327,7 @@ class Process implements \IteratorAggregate
 
         $this->resetProcessData();
         $this->starttime = $this->lastOutputTime = microtime(true);
+        $this->monotonicStartTime = $this->monotonicLastOutputTime = hrtime(true) / 1e9;
         $this->callback = $this->buildCallback($callback);
         $descriptors = $this->getDescriptors(null !== $callback);
 
@@ -1002,13 +1006,13 @@ class Process implements \IteratorAggregate
      */
     public function stop(float $timeout = 10, ?int $signal = null): ?int
     {
-        $timeoutMicro = microtime(true) + $timeout;
+        $timeoutMicro = hrtime(true) / 1e9 + $timeout;
         if ($this->isRunning()) {
             // given SIGTERM may not be defined and that "proc_terminate" uses the constant value and not the constant itself, we use the same here
             $this->doSignal(15, false);
             do {
                 usleep(1000);
-            } while ($this->isRunning() && microtime(true) < $timeoutMicro);
+            } while ($this->isRunning() && hrtime(true) / 1e9 < $timeoutMicro);
 
             if ($this->isRunning()) {
                 // Avoid exception here: process is supposed to be running, but it might have stopped just
@@ -1037,6 +1041,7 @@ class Process implements \IteratorAggregate
     public function addOutput(string $line): void
     {
         $this->lastOutputTime = microtime(true);
+        $this->monotonicLastOutputTime = hrtime(true) / 1e9;
 
         fseek($this->stdout, 0, \SEEK_END);
         if (\strlen($line) !== @fwrite($this->stdout, $line)) {
@@ -1054,6 +1059,7 @@ class Process implements \IteratorAggregate
     public function addErrorOutput(string $line): void
     {
         $this->lastOutputTime = microtime(true);
+        $this->monotonicLastOutputTime = hrtime(true) / 1e9;
 
         fseek($this->stderr, 0, \SEEK_END);
         if (\strlen($line) !== @fwrite($this->stderr, $line)) {
@@ -1276,13 +1282,13 @@ class Process implements \IteratorAggregate
             return;
         }
 
-        if (null !== $this->timeout && $this->timeout < microtime(true) - $this->starttime) {
+        if (null !== $this->timeout && $this->timeout < hrtime(true) / 1e9 - $this->monotonicStartTime) {
             $this->stop(0);
 
             throw new ProcessTimedOutException($this, ProcessTimedOutException::TYPE_GENERAL);
         }
 
-        if (null !== $this->idleTimeout && $this->idleTimeout < microtime(true) - $this->lastOutputTime) {
+        if (null !== $this->idleTimeout && $this->idleTimeout < hrtime(true) / 1e9 - $this->monotonicLastOutputTime) {
             $this->stop(0);
 
             throw new ProcessTimedOutException($this, ProcessTimedOutException::TYPE_IDLE);

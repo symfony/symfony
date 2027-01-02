@@ -116,9 +116,11 @@ class DatePointTest extends TestCase
         yield 'positive integer-ish float' => [1359188516.0, '2013-01-26T08:21:56.000000+00:00'];
         yield 'zero as integer' => [0, '1970-01-01T00:00:00.000000+00:00'];
         yield 'zero as float' => [0.0, '1970-01-01T00:00:00.000000+00:00'];
+        yield 'negative float rounding to zero' => [-0.0000001, '1970-01-01T00:00:00.000000+00:00'];
         yield 'negative integer' => [-100, '1969-12-31T23:58:20.000000+00:00'];
         yield 'negative float' => [-100.123456, '1969-12-31T23:58:19.876544+00:00'];
         yield 'negative integer-ish float' => [-100.0, '1969-12-31T23:58:20.000000+00:00'];
+        yield 'negative float rounding to an integer' => [-100.0000001, '1969-12-31T23:58:20.000000+00:00'];
     }
 
     #[DataProvider('provideOutOfRangeFloatTimestamps')]

@@ -258,6 +258,13 @@ final class SchemaGenerator implements SchemaGeneratorInterface
      */
     private function buildIntersectionSchema(IntersectionType $type, Configuration $config, ?DefinitionParent $parent, SchemaDocument $document): array
     {
+        // a collection is serialized as an array, whatever else it implements, e.g. "Collection<int, Foo>&Selectable<int, Foo>"
+        $collectionTypes = array_filter($type->getTypes(), static fn (Type $t): bool => $t instanceof CollectionType && $t->isIdentifiedBy(\Traversable::class));
+
+        if ($collectionType = array_find($collectionTypes, static fn (CollectionType $t): bool => $t->getWrappedType() instanceof GenericType) ?? reset($collectionTypes)) {
+            return $this->buildTypeSchema($collectionType, $config, $parent, $document);
+        }
+
         $schemas = [];
 
         foreach ($type->getTypes() as $t) {

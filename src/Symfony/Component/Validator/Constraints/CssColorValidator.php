@@ -32,8 +32,12 @@ class CssColorValidator extends ConstraintValidator
     // List comes from https://drafts.csswg.org/css-color/#css-system-colors
     private const PATTERN_SYSTEM_COLORS = '/^(AccentColor|AccentColorText|Canvas|CanvasText|LinkText|VisitedText|ActiveText|ButtonFace|ButtonText|ButtonBorder|Field|FieldText|Highlight|HighlightText|SelectedItem|SelectedItemText|Mark|MarkText|GrayText)$/iD';
     private const PATTERN_KEYWORDS = '/^(transparent|currentColor)$/iD';
-    private const PATTERN_RGB = '/^rgb\(\s*(0|255|25[0-4]|2[0-4]\d|1\d\d|0?\d?\d),\s*(0|255|25[0-4]|2[0-4]\d|1\d\d|0?\d?\d),\s*(0|255|25[0-4]|2[0-4]\d|1\d\d|0?\d?\d)\s*\)$/iD';
-    private const PATTERN_RGBA = '/^rgba\(\s*(0|255|25[0-4]|2[0-4]\d|1\d\d|0?\d?\d),\s*(0|255|25[0-4]|2[0-4]\d|1\d\d|0?\d?\d),\s*(0|255|25[0-4]|2[0-4]\d|1\d\d|0?\d?\d),\s*(0|0?\.\d+|1(\.0+)?)\s*\)$/iD';
+    private const RGB_INTEGER = '(?:25[0-5]|2[0-4]\d|[01]?\d?\d)';
+    private const RGB_PERCENTAGE = '[+-]?(?:\d++(?:\.\d++)?|\.\d++)(?:e[+-]?\d++)?%';
+    private const RGB_INTEGER_CHANNELS = self::RGB_INTEGER.'(?:,\s*'.self::RGB_INTEGER.'){2}';
+    private const RGB_PERCENTAGE_CHANNELS = self::RGB_PERCENTAGE.'(?:\s*,\s*'.self::RGB_PERCENTAGE.'){2}';
+    private const PATTERN_RGB = '/^rgb\(\s*(?:'.self::RGB_INTEGER_CHANNELS.'|'.self::RGB_PERCENTAGE_CHANNELS.')\s*\)$/iD';
+    private const PATTERN_RGBA = '/^rgba\(\s*(?:'.self::RGB_INTEGER_CHANNELS.'|'.self::RGB_PERCENTAGE_CHANNELS.'\s*),\s*(0|0?\.\d+|1(\.0+)?)\s*\)$/iD';
     private const PATTERN_HSL = '/^hsl\(\s*(0|360|35\d|3[0-4]\d|[12]\d\d|0?\d?\d),\s*(0|100|\d{1,2})%,\s*(0|100|\d{1,2})%\s*\)$/iD';
     private const PATTERN_HSLA = '/^hsla\(\s*(0|360|35\d|3[0-4]\d|[12]\d\d|0?\d?\d),\s*(0|100|\d{1,2})%,\s*(0|100|\d{1,2})%,\s*(0|0?\.\d+|1(\.0+)?)\s*\)$/iD';
 

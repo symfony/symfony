@@ -198,6 +198,8 @@ final class CssColorValidatorTest extends ConstraintValidatorTestCase
     public static function getValidRGB(): array
     {
         return [
+            ['rgb(100%, 0%, 0%)'],
+            ['rgb(12.5% , .5%, 75%)'],
             ['rgb(0,      255,     243)'],
             ['rgb(255, 255, 255)'], ['rgb(0, 0, 0)'], ['rgb(0, 0, 255)'], ['rgb(255, 0, 0)'], ['rgb(122, 122, 122)'], ['rgb(66, 66, 66)'],
             ['rgb(255,255,255)'], ['rgb(0,0,0)'], ['rgb(0,0,255)'], ['rgb(255,0,0)'], ['rgb(122,122,122)'], ['rgb(66,66,66)'],
@@ -214,6 +216,8 @@ final class CssColorValidatorTest extends ConstraintValidatorTestCase
     public static function getValidRGBA(): array
     {
         return [
+            ['rgba(100%, 0%, 0%, 0.5)'],
+            ['rgba(1e2%, +50%, 0% , .5)'],
             ['rgba(   255,      255,     255,    0.3         )'], ['rgba(255,      255,     255,    0.3)'], ['rgba(255,      255,     255,    .3)'],
             ['rgba(255, 255, 255, 0.3)'], ['rgba(0, 0, 0, 0.3)'], ['rgba(0, 0, 255, 0.3)'], ['rgba(255, 0, 0, 0.3)'], ['rgba(122, 122, 122, 0.3)'], ['rgba(66, 66, 66, 0.3)'],
             ['rgba(255,255,255,0.3)'], ['rgba(0,0,0,0.3)'], ['rgba(0,0,255,0.3)'], ['rgba(255,0,0,0.3)'], ['rgba(122,122,122,0.3)'], ['rgba(66,66,66,0.3)'],
@@ -313,12 +317,7 @@ final class CssColorValidatorTest extends ConstraintValidatorTestCase
     #[DataProvider('getInvalidRGB')]
     public function testInvalidRGB($cssColor)
     {
-        $this->validator->validate($cssColor, new CssColor([
-            CssColor::BASIC_NAMED_COLORS,
-            CssColor::EXTENDED_NAMED_COLORS,
-            CssColor::SYSTEM_COLORS,
-            CssColor::KEYWORDS,
-        ], 'myMessage'));
+        $this->validator->validate($cssColor, new CssColor(CssColor::RGB, 'myMessage'));
 
         $this->buildViolation('myMessage')
             ->setParameter('{{ value }}', '"'.$cssColor.'"')
@@ -328,18 +327,17 @@ final class CssColorValidatorTest extends ConstraintValidatorTestCase
 
     public static function getInvalidRGB(): array
     {
-        return [['rgb(999,999,999)'], ['rgb(-99,-99,-99)'], ['rgb(a,b,c)'], ['rgb(99 99, 9 99, 99 9)']];
+        return [
+            ['rgb(999,999,999)'], ['rgb(-99,-99,-99)'], ['rgb(a,b,c)'], ['rgb(99 99, 9 99, 99 9)'],
+            ['rgb(100%, 0, 0%)'],
+            ['rgb(50.%, 0%, 0%)'],
+        ];
     }
 
     #[DataProvider('getInvalidRGBA')]
     public function testInvalidRGBA($cssColor)
     {
-        $this->validator->validate($cssColor, new CssColor([
-            CssColor::BASIC_NAMED_COLORS,
-            CssColor::EXTENDED_NAMED_COLORS,
-            CssColor::SYSTEM_COLORS,
-            CssColor::KEYWORDS,
-        ], 'myMessage'));
+        $this->validator->validate($cssColor, new CssColor(CssColor::RGBA, 'myMessage'));
 
         $this->buildViolation('myMessage')
             ->setParameter('{{ value }}', '"'.$cssColor.'"')
@@ -350,6 +348,7 @@ final class CssColorValidatorTest extends ConstraintValidatorTestCase
     public static function getInvalidRGBA(): array
     {
         return [
+            ['rgba(255, 0%, 0, .5)'],
             ['rgba(255,0,0,1.01)'],
             ['rgba(999,999,999,999)'],
             ['rgba(-99,-99,-99,-99)'],

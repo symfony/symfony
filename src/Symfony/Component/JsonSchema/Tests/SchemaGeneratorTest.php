@@ -513,6 +513,22 @@ class SchemaGeneratorTest extends TestCase
         $this->assertSame(['Author'], array_keys($schema->getDefinitions()));
     }
 
+    public function testCollectionInIntersectionBecomesAnArray()
+    {
+        $type = Type::intersection(Type::collection(Type::object(\Traversable::class), Type::object(Author::class), Type::int()), Type::object(\Countable::class));
+        $schema = SchemaGenerator::create()->generate(Type::nullable($type));
+
+        $this->assertSameSchema(['type' => ['array', 'null'], 'items' => ['$ref' => '#/$defs/Author']], $schema->getRoot());
+        $this->assertSame(['Author'], array_keys($schema->getDefinitions()));
+    }
+
+    public function testIntersectionOfCollectionsUsesTheOneWithTheTypeOfTheItems()
+    {
+        $schema = SchemaGenerator::create()->generate(Type::intersection(Type::collection(Type::object(\ArrayObject::class)), Type::collection(Type::object(\Traversable::class), Type::int())));
+
+        $this->assertSameSchema(['type' => 'array', 'items' => ['type' => 'integer']], $schema->getRoot());
+    }
+
     public function testBuiltinRootTypeHasNoDefinition()
     {
         $schema = SchemaGenerator::create()->generate(Type::nullable(Type::int()));

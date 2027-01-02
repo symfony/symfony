@@ -261,11 +261,21 @@ class GenericSchemaGeneratorTest extends TestCase
         $declared = $intersection ? Type::intersection($template, $collection) : Type::union($template, $collection);
         $schema = self::generatorForProperty($declared)->generate(Type::generic(Type::object(Envelope::class), $generic))->flatten();
 
+        $property = $schema->getRoot()['properties']['data'];
+        $collectionSchema = ['type' => 'array', 'items' => ['type' => 'string']];
+
         $this->assertSame((string) $generic, (string) $collection);
+
+        if ($intersection) {
+            $this->assertSame($collectionSchema, $property);
+
+            return;
+        }
+
         $this->assertEqualsCanonicalizing([
             SchemaGenerator::create()->generate($generic)->flatten()->getRoot(),
-            ['type' => 'array', 'items' => ['type' => 'string']],
-        ], $schema->getRoot()['properties']['data'][$intersection ? 'allOf' : 'anyOf']);
+            $collectionSchema,
+        ], $property['anyOf']);
     }
 
     public static function provideSameStringCompoundMembers(): iterable

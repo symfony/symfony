@@ -13,7 +13,9 @@ namespace Symfony\Component\Tui\Tests\Widget;
 
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Tui\Render\RenderContext;
+use Symfony\Component\Tui\Render\Renderer;
 use Symfony\Component\Tui\Widget\AbstractWidget;
+use Symfony\Component\Tui\Widget\ContainerWidget;
 use Symfony\Component\Tui\Widget\TextWidget;
 
 class ChildWidgetTest extends TestCase
@@ -53,6 +55,19 @@ class ChildWidgetTest extends TestCase
 
         $this->addToAssertionCount(1);
     }
+
+    public function testAChildInvalidatesAnOwnerThatIsNotAContainer()
+    {
+        $root = new ContainerWidget();
+        $root->add($owner = new ChildWidgetTest_RenderingOwner());
+        $owner->own($child = new TextWidget('first'));
+        $renderer = new Renderer();
+        $this->assertSame(['first'], $renderer->renderFrame($root, 40, 6)->toArray());
+
+        $child->setText('second');
+
+        $this->assertSame(['second'], $renderer->renderFrame($root, 40, 6)->toArray());
+    }
 }
 
 class ChildWidgetTest_Owner extends AbstractWidget
@@ -70,5 +85,21 @@ class ChildWidgetTest_Owner extends AbstractWidget
     public function render(RenderContext $context): array
     {
         return [];
+    }
+}
+
+class ChildWidgetTest_RenderingOwner extends AbstractWidget
+{
+    public ?AbstractWidget $child = null;
+
+    public function own(AbstractWidget $child): void
+    {
+        $this->child = $child;
+        $this->attachChild($child);
+    }
+
+    public function render(RenderContext $context): array
+    {
+        return $this->child?->render($context) ?? [];
     }
 }

@@ -563,11 +563,12 @@ class Tui implements RenderRequestorInterface, TickRuntimeInterface
             $this->renderRequested = false;
             $columns = $this->terminal->getColumns();
             $rows = $this->terminal->getRows();
-            $frame = $this->renderer->renderFrame($this->root, $columns, $rows);
+            // Rows already in the scrollback are not rendered again until a replay needs them.
+            $frame = $this->renderer->renderFrame($this->root, $columns, $rows, $this->screenWriter->getFirstRequiredRow());
             if ($this->focusManager->refreshFocus()) {
                 // Render again at once, so that no frame shows the previous focus
                 $this->renderRequested = false;
-                $frame = $this->renderer->renderFrame($this->root, $columns, $rows);
+                $frame = $this->renderer->renderFrame($this->root, $columns, $rows, $this->screenWriter->getFirstRequiredRow());
             }
 
             // A widget can call stop() while it renders

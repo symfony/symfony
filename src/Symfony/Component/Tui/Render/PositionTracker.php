@@ -75,6 +75,14 @@ final class PositionTracker
     }
 
     /**
+     * Whether the widget was last rendered without placement tracking.
+     */
+    public function isUntracked(AbstractWidget $widget): bool
+    {
+        return isset($this->untracked[$widget]);
+    }
+
+    /**
      * Reset the position stack for a new render pass.
      *
      * Previous widget positions are preserved so that cached subtrees
@@ -116,12 +124,11 @@ final class PositionTracker
     }
 
     /**
-     * Forget the position of a widget and of its descendants, as they are not drawn anymore.
+     * Forget the placement of a subtree omitted by the current layout.
      */
     public function removeWidgetRect(AbstractWidget $widget): void
     {
         unset($this->widgetPositions[$widget], $this->placementPasses[$widget]);
-
         if ($widget instanceof ParentInterface) {
             foreach ($widget->all() as $child) {
                 $this->removeWidgetRect($child);

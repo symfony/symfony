@@ -44,15 +44,15 @@ final class LayoutEngine
     /**
      * Layout children based on direction.
      *
-     * @param AbstractWidget[] $children
+     * @param AbstractWidget[] $children The children still to lay out, after those of $prefix
      */
-    public function layout(array $children, int $columns, int $rows, int $gap, Direction $direction, ?string $gapLine = null, ?VerticalAlign $verticalAlign = null): LineBufferInterface
+    public function layout(array $children, int $columns, int $rows, int $gap, Direction $direction, ?string $gapLine = null, ?VerticalAlign $verticalAlign = null, ?LineBufferInterface $prefix = null): LineBufferInterface
     {
         if (Direction::Horizontal === $direction) {
             return $this->layoutHorizontal($children, $columns, $rows, $gap, $verticalAlign);
         }
 
-        return $this->layoutVertical($children, $columns, $rows, $gap, $gapLine);
+        return $this->layoutVertical($children, $columns, $rows, $gap, $gapLine, $prefix);
     }
 
     /**
@@ -100,11 +100,11 @@ final class LayoutEngine
     /**
      * Layout children vertically with gap and fill support.
      *
-     * @param AbstractWidget[] $children
+     * @param AbstractWidget[] $children The children after those of $prefix
      */
-    private function layoutVertical(array $children, int $columns, int $rows, int $gap, ?string $gapLine = null): LineBufferInterface
+    private function layoutVertical(array $children, int $columns, int $rows, int $gap, ?string $gapLine = null, ?LineBufferInterface $prefix = null): LineBufferInterface
     {
-        if (!$children) {
+        if (!$children && null === $prefix) {
             return new ArrayLineBuffer([]);
         }
 
@@ -114,8 +114,16 @@ final class LayoutEngine
         $gapLines = new ArrayLineBuffer($gap > 0 ? array_fill(0, $gap, $gapLine) : []);
         $first = true;
 
-        $totalGapRows = $gap * max(0, \count($children) - 1);
-        $remainingRows = $rows - $totalGapRows;
+        // The rows skipped in the scrollback come first, with their internal gaps already included;
+        // the first child laid out here follows one gap after them.
+        if (null !== $prefix) {
+            $segments[] = $prefix;
+            $lineCount = \count($prefix);
+            $first = false;
+        }
+
+        $totalGapRows = $gap * max(0, \count($children) - (null === $prefix ? 1 : 0));
+        $remainingRows = $rows - $totalGapRows - $lineCount;
 
         $fillChildren = [];
         $nonFillRenders = [];
@@ -208,15 +216,15 @@ final class LayoutEngine
                     $positionsTracked = $this->positionTracker->moveSubtree($child, $rect);
                 }
 
-                $this->positionTracker->setWidgetRect($child, $rect);
-
                 if ($child instanceof ParentInterface && !$positionsTracked) {
+                    // The renderer needs the previous placement to decide whether it can reuse the child's scrollback.
                     $child->clearRenderCache();
                     $this->positionTracker->push($childAbsRow, $childAbsCol);
                     $childLines = $this->widgetRenderer->renderWidgetLines($child, $context);
                     $this->positionTracker->pop();
-                    $this->positionTracker->setWidgetRect($child, new WidgetRect($childAbsRow, $childAbsCol, $columns, \count($childLines)));
+                    $rect = new WidgetRect($childAbsRow, $childAbsCol, $columns, \count($childLines));
                 }
+                $this->positionTracker->setWidgetRect($child, $rect);
             }
 
             $segments[] = $childLines;

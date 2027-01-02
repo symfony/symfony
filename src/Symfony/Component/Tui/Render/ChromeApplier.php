@@ -137,7 +137,10 @@ final class ChromeApplier
         return [$borderLeft, $borderRight, $paddingLeft, $paddingRight];
     }
 
-    private function isIdentity(Style $style): bool
+    /**
+     * Whether apply() would return the lines as they are.
+     */
+    public function isIdentity(Style $style): bool
     {
         $border = $style->getBorder();
         $padding = $style->getPadding();

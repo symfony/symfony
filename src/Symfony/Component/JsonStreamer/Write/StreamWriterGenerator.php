@@ -112,6 +112,11 @@ final class StreamWriterGenerator
         $context['depth'] ??= 0;
 
         if ($type instanceof IntersectionType) {
+            // a collection is streamed the same way whatever else it implements, e.g. "Collection<int, Foo>&Selectable<int, Foo>"
+            if ($collectionType = array_find($type->getTypes(), static fn (Type $t): bool => $t instanceof CollectionType && $t->getWrappedType() instanceof GenericType && $t->isIdentifiedBy(\Traversable::class))) {
+                return $this->createDataModel($collectionType, $accessor, $options, $context);
+            }
+
             throw new UnsupportedException(\sprintf('Intersection types are not supported ("%s").', (string) $type));
         }
 

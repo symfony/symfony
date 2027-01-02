@@ -124,6 +124,42 @@ class JsDelivrEsmResolverTest extends TestCase
             ],
         ];
 
+        yield 'require package under two names' => [
+            'packages' => [new PackageRequireOptions('jquery'), new PackageRequireOptions('jquery', null, '$')],
+            'expectedRequests' => [
+                [
+                    'url' => '/v1/packages/npm/jquery/resolved',
+                    'response' => ['body' => ['version' => '3.7.1']],
+                ],
+                [
+                    'url' => '/v1/packages/npm/jquery/resolved',
+                    'response' => ['body' => ['version' => '3.7.1']],
+                ],
+                [
+                    'url' => '/jquery@3.7.1/+esm',
+                ],
+                [
+                    'url' => '/v1/packages/npm/jquery@3.7.1/entrypoints',
+                    'response' => ['body' => ['entrypoints' => []]],
+                ],
+                [
+                    'url' => '/jquery@3.7.1/+esm',
+                ],
+                [
+                    'url' => '/v1/packages/npm/jquery@3.7.1/entrypoints',
+                    'response' => ['body' => ['entrypoints' => []]],
+                ],
+            ],
+            'expectedResolvedPackages' => [
+                'jquery' => [
+                    'version' => '3.7.1',
+                ],
+                '$' => [
+                    'version' => '3.7.1',
+                ],
+            ],
+        ];
+
         yield 'require non-scoped package with path' => [
             'packages' => [new PackageRequireOptions('chart.js/auto', '^3')],
             'expectedRequests' => [

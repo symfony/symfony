@@ -120,7 +120,7 @@ final class JsDelivrEsmResolver implements PackageResolverInterface
 
             $contentType = $response->getHeaders()['content-type'][0] ?? '';
             $type = str_starts_with($contentType, 'text/css') ? ImportMapType::CSS : ImportMapType::JS;
-            $resolvedPackages[$options->packageModuleSpecifier] = new ResolvedImportMapPackage($options, $version, $type);
+            $resolvedPackages[$options->packageModuleSpecifier][$options->importName] = new ResolvedImportMapPackage($options, $version, $type);
 
             foreach ($this->fetchPackageRequirementsFromImports($response->getContent()) as [$dependency, $isLazy]) {
                 $isLazy = $isLazy || isset($lazyPackages[$options]);
@@ -180,7 +180,7 @@ final class JsDelivrEsmResolver implements PackageResolverInterface
             goto resolve_packages;
         }
 
-        return array_values($resolvedPackages);
+        return array_merge(...\array_map(array_values(...), array_values($resolvedPackages)));
     }
 
     /**

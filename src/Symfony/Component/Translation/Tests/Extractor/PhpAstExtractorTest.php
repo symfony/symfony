@@ -290,6 +290,29 @@ final class PhpAstExtractorTest extends TestCase
         $this->assertSame(['message from the Symfony class' => 'message from the Symfony class'], $catalogue->all('messages'));
     }
 
+    public function testExtractionOfCustomConstraints()
+    {
+        $extractor = new PhpAstExtractor([new ConstraintVisitor()]);
+        $catalogue = new MessageCatalogue('en');
+
+        $extractor->extract(__DIR__.'/../Fixtures/extractor-ast-custom-constraints/', $catalogue);
+
+        $this->assertEqualsCanonicalizing(['validators', 'profile'], $catalogue->getDomains());
+        $this->assertEqualsCanonicalizing([
+            'default message of a property',
+            'default message of another property',
+            'default message of a promoted property',
+            'default message of an argument',
+            'default message that replaces the one of the parent constraint',
+            'violation',
+            'violation with parameters',
+            'violation with named arguments',
+            'violation in a dynamic domain',
+            'short violation',
+        ], array_keys($catalogue->all('validators')));
+        $this->assertSame(['violation in another domain'], array_keys($catalogue->all('profile')));
+    }
+
     public function testExtractionOfVariablesLimitations()
     {
         $extractor = new PhpAstExtractor([new TransMethodVisitor()]);

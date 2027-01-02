@@ -1,0 +1,7 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2027-01-02T11:28:37Z
+
+Thanks! I pushed a small change. Brevo and smsmode replace letters like `ê` and `ç` with `e` and `c`, so a French text is readable today. With Unicode, a text like "Votre commande est prête" can cost twice as much, and I'd rather not do this in a patch release.
+
+Now these letters don't ask for Unicode anymore, only the characters that would be lost. I used the letters that are listed in the docs of each provider, and updated the description.

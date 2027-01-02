@@ -4,6 +4,7 @@ CHANGELOG
 8.3
 ---
 
+ * Allow `CURLOPT_HTTPAUTH` in `extra.curl` for authentication methods without a dedicated HttpClient option
  * Add the `max_response_size` option, also in the `http_client` configuration, to limit the response body in bytes after decoding
  * Add the `retry_skipped_reason` response info, set by `RetryableHttpClient` when the retry budget is exhausted or when the request body cannot be sent again
  * Allow an integer in the `extra.trace_content` option, to limit the bytes of each response content that `TraceableHttpClient` keeps

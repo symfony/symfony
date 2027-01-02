@@ -354,6 +354,140 @@ class CurlHttpClientTest extends HttpClientTestCase
         ]);
     }
 
+    #[TestWith([false])]
+    #[TestWith([true])]
+    public function testDigestAuthenticationUsingCurlOptions(bool $only)
+    {
+        $client = $this->getHttpClient(__FUNCTION__);
+        $response = $client->request('GET', 'http://localhost:'.self::port().'/custom?'.http_build_query([
+            'status' => 401,
+            'headers' => ['WWW-Authenticate: Digest realm="test", nonce="test-nonce", qop="auth"'],
+        ]), [
+            'extra' => ['curl' => [
+                \CURLOPT_HTTPAUTH => \CURLAUTH_DIGEST | ($only ? \CURLAUTH_ONLY : 0),
+                \CURLOPT_USERNAME => 'user',
+                \CURLOPT_PASSWORD => 'password',
+            ]],
+        ]);
+
+        $this->assertSame(401, $response->getStatusCode());
+        $this->assertStringStartsWith('Digest ', $response->toArray(false)['HTTP_AUTHORIZATION']);
+    }
+
+    #[TestWith([200])]
+    #[TestWith([401])]
+    public function testDigestAuthenticationReturnsOnlyFinalResponse(int $status)
+    {
+        $challenge = "WWW-Authenticate: Digest realm=\"test\", nonce=\"test-nonce\", qop=\"auth\"\r\n";
+        $final = 200 === $status ? "200 OK\r\n" : "401 Unauthorized\r\n".$challenge;
+        $response = $this->respondAndClose('GET', [
+            "HTTP/1.1 401 Unauthorized\r\n".$challenge."Content-Length: 0\r\nConnection: close\r\n\r\n",
+            'HTTP/1.1 '.$final."X-Final: yes\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok",
+        ], [
+            'extra' => ['curl' => [
+                \CURLOPT_HTTPAUTH => \CURLAUTH_DIGEST,
+                \CURLOPT_USERNAME => 'user',
+                \CURLOPT_PASSWORD => 'password',
+            ]],
+        ]);
+
+        $this->assertSame($status, $response->getStatusCode());
+        $this->assertSame(['yes'], $response->getHeaders(false)['x-final']);
+        $this->assertSame('ok', $response->getContent(false));
+        $this->assertSame([], $response->getInfo('trailers'));
+    }
+
+    public function testDigestAuthenticationWithEmptyUnauthorizedResponse()
+    {
+        $challenge = "HTTP/1.1 401 Unauthorized\r\nWWW-Authenticate: Digest realm=\"test\", nonce=\"test-nonce\", qop=\"auth\"\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+        $response = $this->respondAndClose('GET', [$challenge, $challenge], [
+            'extra' => ['curl' => [
+                \CURLOPT_HTTPAUTH => \CURLAUTH_DIGEST,
+                \CURLOPT_USERNAME => 'user',
+                \CURLOPT_PASSWORD => 'password',
+            ]],
+        ]);
+
+        $this->assertSame(401, $response->getStatusCode());
+        $this->assertSame('', $response->getContent(false));
+    }
+
+    public function testAwsAuthenticationUsingCurlOptions()
+    {
+        if (!\defined('CURLAUTH_AWS_SIGV4') || !\defined('CURLOPT_AWS_SIGV4')) {
+            $this->markTestSkipped('AWS signature authentication is not supported by this curl version.');
+        }
+        $client = $this->getHttpClient(__FUNCTION__);
+        $response = $client->request('GET', 'http://localhost:'.self::port().'/', [
+            'extra' => ['curl' => [
+                \CURLOPT_HTTPAUTH => \CURLAUTH_AWS_SIGV4,
+                \CURLOPT_AWS_SIGV4 => 'aws:amz:us-east-1:service',
+                \CURLOPT_USERNAME => 'access-key',
+                \CURLOPT_PASSWORD => 'secret-key',
+            ]],
+        ]);
+
+        $this->assertSame(200, $response->getStatusCode());
+        $this->assertStringStartsWith('AWS4-HMAC-SHA256 ', $response->toArray()['HTTP_AUTHORIZATION']);
+    }
+
+    public function testNegotiateAuthenticationUsingCurlOptions()
+    {
+        if (!(curl_version()['features'] & \CURL_VERSION_SPNEGO)) {
+            $this->markTestSkipped('Negotiate authentication is not supported by this curl build.');
+        }
+        $response = $this->getHttpClient(__FUNCTION__)->request('GET', 'http://localhost:'.self::port().'/', [
+            'extra' => ['curl' => [\CURLOPT_HTTPAUTH => \CURLAUTH_NEGOTIATE]],
+        ]);
+
+        $this->assertSame(200, $response->getStatusCode());
+    }
+
+    #[DataProvider('provideAuthenticationMethodsWithDedicatedOptions')]
+    public function testAuthenticationUsingCurlOptionsWithDedicatedOptionIsRejected(int $method, string $option)
+    {
+        $client = $this->getHttpClient(__FUNCTION__);
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage(\sprintf('Cannot set "CURLOPT_HTTPAUTH" with "extra.curl", use option "%s" instead.', $option));
+
+        $client->request('GET', 'http://localhost:'.self::port().'/', ['extra' => ['curl' => [\CURLOPT_HTTPAUTH => $method]]]);
+    }
+
+    public static function provideAuthenticationMethodsWithDedicatedOptions(): iterable
+    {
+        if (!\extension_loaded('curl')) {
+            yield [0, 'auth_basic'];
+
+            return;
+        }
+
+        yield 'basic' => [\CURLAUTH_BASIC, 'auth_basic'];
+        yield 'basic and digest' => [\CURLAUTH_BASIC | \CURLAUTH_DIGEST, 'auth_basic'];
+        yield 'any' => [\CURLAUTH_ANY, 'auth_basic'];
+        yield 'ntlm' => [\CURLAUTH_NTLM, 'auth_ntlm'];
+        yield 'ntlm and negotiate' => [\CURLAUTH_NTLM | \CURLAUTH_NEGOTIATE, 'auth_ntlm'];
+        yield 'any safe' => [\CURLAUTH_ANYSAFE, 'auth_ntlm'];
+        if (\defined('CURLAUTH_NTLM_WB')) {
+            yield 'ntlm winbind' => [\CURLAUTH_NTLM_WB, 'auth_ntlm'];
+        }
+        if (\defined('CURLAUTH_BEARER')) {
+            yield 'bearer' => [\CURLAUTH_BEARER, 'auth_bearer'];
+            yield 'bearer and digest' => [\CURLAUTH_BEARER | \CURLAUTH_DIGEST, 'auth_bearer'];
+        }
+    }
+
+    #[TestWith(['4'])]
+    #[TestWith([4.0])]
+    #[TestWith([true])]
+    public function testAuthenticationUsingCurlOptionsRequiresInteger(mixed $method)
+    {
+        $client = $this->getHttpClient(__FUNCTION__);
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('The "CURLOPT_HTTPAUTH" value in "extra.curl" must be an integer.');
+
+        $client->request('GET', 'http://localhost:'.self::port().'/', ['extra' => ['curl' => [\CURLOPT_HTTPAUTH => $method]]]);
+    }
+
     public function testOverridingMaxConnectDurationUsingCurlOptions()
     {
         $httpClient = $this->getHttpClient(__FUNCTION__);
@@ -1009,9 +1143,10 @@ class CurlHttpClientTest extends HttpClientTestCase
         }
     }
 
-    private function respondAndClose(string $method, string $reply, array $options = [], ?CurlHttpClient $client = null): ResponseInterface
+    private function respondAndClose(string $method, string|array $reply, array $options = [], ?CurlHttpClient $client = null): ResponseInterface
     {
         $server = stream_socket_server('tcp://127.0.0.1:0');
+        $replies = (array) $reply;
         $client ??= $this->getHttpClient(__FUNCTION__);
         $response = $client->request($method, 'http://'.stream_socket_get_name($server, false).'/', $options + ['body' => 'POST' === $method ? 'foo=bar' : '']);
 
@@ -1037,8 +1172,15 @@ class CurlHttpClientTest extends HttpClientTestCase
                 $length = preg_match('/^Content-Length: (\d+)\r$/mi', $request, $m) ? (int) $m[1] : 0;
 
                 if (\strlen($request) >= $end + 4 + $length) {
-                    fwrite($connection, $reply);
+                    fwrite($connection, array_shift($replies));
                     fclose($connection);
+                    if ($replies) {
+                        $connection = false;
+                        $request = '';
+
+                        continue;
+                    }
+
                     fclose($server);
 
                     return $response;

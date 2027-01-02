@@ -426,6 +426,15 @@ class ScopingHttpClientTest extends TestCase
         $this->assertContains('Authorization: Bearer user-token', $client->withOptions(['base_uri' => 'https://other.example/', 'auth_bearer' => 'user-token'])->request('GET', 'https://other.example/foo')->getRequestOptions()['headers']);
     }
 
+    public function testWithOptionsCredentialsSentToTheOriginsOfTheBaseUris()
+    {
+        $client = ScopingHttpClient::forBaseUris(new MockHttpClient(), ['https://a.example/api/', 'https://b.example/api/'])->withOptions(['auth_bearer' => 'user-token']);
+
+        $this->assertContains('Authorization: Bearer user-token', $client->request('GET', 'foo')->getRequestOptions()['headers']);
+        $this->assertContains('Authorization: Bearer user-token', $client->request('GET', 'foo', ['base_uri' => 'https://b.example/api/'])->getRequestOptions()['headers']);
+        $this->assertContains('Authorization: Bearer user-token', $client->request('GET', 'https://b.example/foo')->getRequestOptions()['headers']);
+    }
+
     public function testWithOptionsCredentialsReplacedByTheRequest()
     {
         $client = ScopingHttpClient::forBaseUri(new MockHttpClient(), 'https://safe.example/api/')->withOptions(['auth_bearer' => 'user-token']);

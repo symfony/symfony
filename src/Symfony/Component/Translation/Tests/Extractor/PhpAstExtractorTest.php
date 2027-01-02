@@ -359,6 +359,38 @@ final class PhpAstExtractorTest extends TestCase
         $this->assertEquals(['sources' => [$filename.':11', $filename.':12', $filename.':13']], $catalogue->getMetadata('method-return-variable-draft'));
     }
 
+    public function testExtractionOfMessagesBuiltFromEnumCases()
+    {
+        $extractor = new PhpAstExtractor([new TransMethodVisitor()]);
+        $catalogue = new MessageCatalogue('en');
+
+        $extractor->extract(__DIR__.'/../Fixtures/EnumMessages/', $catalogue);
+
+        $this->assertEqualsCanonicalizing([
+            'status.pending',
+            'status.paid',
+            'Small',
+            'Large',
+            'variable.pending',
+            'variable.paid',
+            'property.Small',
+            'property.Large',
+            'case.paid',
+            'status_description.pending',
+            'status_description.paid',
+            'country.xk',
+            'country.other',
+            'country_group.home',
+            'country_group.xk.Small',
+            'country_group.other.Small',
+            'country_dynamic.Small',
+            'country_dynamic.Large',
+            'country_default.Large',
+            'country_size.Small',
+            'country_size.Large',
+        ], array_keys($catalogue->all('messages')));
+    }
+
     #[DataProvider('provideAliasedHelperResources')]
     public function testExtractionOfAliasedTranslationHelper(string|array $resource)
     {

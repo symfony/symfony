@@ -13,6 +13,7 @@ CHANGELOG
  * Add an `--exclude` option to `lint:xliff` to skip files and directories
  * Add support for dumping XLIFF 2.1 and 2.2 files
  * Add `xlf21` and `xlf22` formats to `translation:extract`, `translation:pull` and `translation:update-xliff-sources`
+ * Add support for the names and values of enum cases when extracting translation messages from PHP files
 
 8.2
 ---

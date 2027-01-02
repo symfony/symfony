@@ -69,6 +69,10 @@ class RedisStore implements PersistingStoreInterface
 
             -- Could we get the semaphore ?
             if not acquired and count + weight > limit then
+                -- ZINTERSTORE dropped the TTL of the weights
+                local maxExpiration = redis.call("ZREVRANGE", timeKey, 0, 0, "WITHSCORES")[2]
+                redis.call("EXPIREAT", weightKey, math.ceil(maxExpiration) + 10)
+
                 return false
             end
 

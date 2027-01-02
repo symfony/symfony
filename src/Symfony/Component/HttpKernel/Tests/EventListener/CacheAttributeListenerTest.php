@@ -299,6 +299,21 @@ class CacheAttributeListenerTest extends TestCase
         $this->assertSame(304, $response->getStatusCode());
     }
 
+    #[TestWith(['Fri, 23 Aug 2013 00:00:00 GMT', 304])]
+    #[TestWith(['Thu, 22 Aug 2013 00:00:00 GMT', 200])]
+    public function testLastModifiedDateNotModifiedResponse(string $ifModifiedSince, int $statusCode)
+    {
+        $controller = #[Cache(lastModified: new \DateTimeImmutable('2013-08-23 00:00:00 UTC'))] static fn () => new Response('terms');
+        $request = new Request();
+        $request->attributes->set('_controller', $controller);
+        $request->headers->set('If-Modified-Since', $ifModifiedSince);
+
+        $response = $this->createKernel()->handle($request);
+
+        $this->assertSame($statusCode, $response->getStatusCode());
+        $this->assertSame('Fri, 23 Aug 2013 00:00:00 GMT', $response->headers->get('Last-Modified'));
+    }
+
     #[TestWith(['test.getDate()'])]
     #[TestWith(['date'])]
     #[TestWith(['args["test"].getDate()'])]

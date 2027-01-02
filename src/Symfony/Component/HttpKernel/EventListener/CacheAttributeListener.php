@@ -202,8 +202,8 @@ class CacheAttributeListener implements EventSubscriberInterface
 
         $response = null;
 
-        if (null !== $cache->lastModified && !$cache->lastModified instanceof \DateTimeInterface) {
-            $lastModified = $this->evaluate($cache->lastModified, $cache->variables);
+        if (null !== $cache->lastModified) {
+            $lastModified = $cache->lastModified instanceof \DateTimeInterface ? $cache->lastModified : $this->evaluate($cache->lastModified, $cache->variables);
             ($response ??= new Response())->setLastModified($lastModified);
             $cache->lastModified = $lastModified;
         }

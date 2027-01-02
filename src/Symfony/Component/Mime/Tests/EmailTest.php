@@ -535,6 +535,32 @@ class EmailTest extends TestCase
         $this->assertStringMatchesFormat('<div background=3D"cid:%s@symfony"></div>', $parts[0]->bodyToString());
     }
 
+    #[DataProvider('provideAttachmentsNamedLikeAnImageOfTheHtml')]
+    public function testAttachmentNamedLikeAnImageOfTheHtmlIsKept(array $parts, string $image, string $attachment)
+    {
+        $e = (new Email())->from('me@example.com')->to('you@example.com')->html('<img src="cid:logo.png">');
+        foreach ($parts as $part) {
+            $e->addPart($part);
+        }
+
+        $body = $e->getBody();
+        $this->assertInstanceOf(MixedPart::class, $body);
+        $this->assertCount(2, $mixed = $body->getParts());
+        $this->assertInstanceOf(RelatedPart::class, $mixed[0]);
+        $this->assertCount(2, $related = $mixed[0]->getParts());
+        $this->assertSame($image, $related[1]->getBody());
+        $this->assertStringContainsString('cid:'.$related[1]->getContentId(), $related[0]->getBody());
+        $this->assertSame($attachment, $mixed[1]->getBody());
+        $this->assertSame('attachment', $mixed[1]->getDisposition());
+    }
+
+    public static function provideAttachmentsNamedLikeAnImageOfTheHtml(): iterable
+    {
+        yield 'after the embedded image' => [[(new DataPart('image', 'logo.png'))->asInline(), new DataPart('file', 'logo.png')], 'image', 'file'];
+        yield 'before the embedded image' => [[new DataPart('file', 'logo.png'), (new DataPart('image', 'logo.png'))->asInline()], 'image', 'file'];
+        yield 'two attachments' => [[new DataPart('first', 'logo.png'), new DataPart('second', 'logo.png')], 'first', 'second'];
+    }
+
     public function testInlinedPartReferencedViaCidPreservesFilename()
     {
         $image = fopen(__DIR__.'/Fixtures/mimetypes/test.gif', 'r');

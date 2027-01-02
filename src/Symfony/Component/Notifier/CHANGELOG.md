@@ -6,6 +6,7 @@ CHANGELOG
 
  * Use the `Retry-After` header of rate limited responses as the delay before Messenger retries a message
  * Add a `$dispatcher` argument to `EmailChannel` to dispatch a queued Mailer `MessageEvent` before sending an email to the message bus
+ * Add an `inbox` channel that stores notifications with a read state in a database table, `InboxInterface` to read them, and the `notifier:inbox:prune` command
 
 8.2
 ---

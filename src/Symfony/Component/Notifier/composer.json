@@ -21,8 +21,10 @@
         "symfony/deprecation-contracts": "^2.5|^3"
     },
     "require-dev": {
+        "doctrine/dbal": "^4.3",
         "symfony/clock": "^7.4|^8.0",
         "symfony/config": "^8.2",
+        "symfony/console": "^8.2",
         "symfony/dependency-injection": "^8.2",
         "symfony/event-dispatcher-contracts": "^2.5|^3",
         "symfony/event-dispatcher": "^6.4|^7.0|^8.0",
@@ -34,7 +36,9 @@
         "symfony/webhook": "^7.4|^8.0"
     },
     "conflict": {
+        "doctrine/dbal": "<4.3",
         "symfony/config": "<8.2",
+        "symfony/console": "<8.2",
         "symfony/dependency-injection": "<8.2",
         "symfony/event-dispatcher-contracts": "<2.5",
         "symfony/http-client-contracts": "<2.5",

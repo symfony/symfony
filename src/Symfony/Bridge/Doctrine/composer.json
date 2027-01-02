@@ -42,6 +42,7 @@
         "symfony/http-kernel": "^7.4|^8.0",
         "symfony/lock": "^7.4|^8.0",
         "symfony/messenger": "^7.4|^8.0",
+        "symfony/notifier": "^8.3",
         "symfony/property-access": "^7.4|^8.0",
         "symfony/property-info": "^8.0",
         "symfony/security-core": "^7.4|^8.0",

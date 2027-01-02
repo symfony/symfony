@@ -4,6 +4,7 @@ CHANGELOG
 8.3
 ---
 
+ * Add `NotifierInboxDoctrineSchemaListener` to add the table of the Notifier inbox to the Doctrine schema
  * Pass a `MapEntityContext` as third argument to the closures of `#[MapEntity]`, giving access to the current user
  * Deprecate the `getName()` methods of `UuidType`, `UlidType`, `DatePointType`, `DayPointType` and `TimePointType`, use their `NAME` constants instead
  * Deprecate `AbstractUidType::requiresSQLCommentHint()` without replacement, as it is not used by Doctrine DBAL 4

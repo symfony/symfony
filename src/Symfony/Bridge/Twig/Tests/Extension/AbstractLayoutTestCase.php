@@ -229,6 +229,27 @@ abstract class AbstractLayoutTestCase extends FormLayoutTestCase
         $this->assertMatchesXpath($this->renderWidget($form->createView()), '//input[not(@aria-label)]', 2);
     }
 
+    #[TestWith([DateType::class, ['widget' => 'choice'], 3])]
+    #[TestWith([DateType::class, ['widget' => 'text'], 3])]
+    #[TestWith([TimeType::class, ['widget' => 'choice'], 2])]
+    #[TestWith([TimeType::class, ['widget' => 'text', 'with_seconds' => true], 3])]
+    #[TestWith([WeekType::class, ['widget' => 'choice', 'input' => 'array'], 2])]
+    #[TestWith([WeekType::class, ['widget' => 'text', 'input' => 'array'], 2])]
+    #[TestWith([DateTimeType::class, ['widget' => 'choice'], 5])]
+    #[TestWith([DateTimeType::class, ['date_widget' => 'single_text', 'time_widget' => 'single_text'], 2])]
+    #[TestWith(['Symfony\Component\Form\Extension\Core\Type\DateIntervalType', ['with_hours' => true, 'with_minutes' => true, 'with_seconds' => true, 'with_invert' => true], 7])]
+    #[TestWith(['Symfony\Component\Form\Extension\Core\Type\DateIntervalType', ['with_weeks' => true, 'with_days' => false], 3])]
+    public function testFieldsOfInvalidDatesAndTimes(string $type, array $options, int $fields)
+    {
+        $form = $this->factory->createNamed('name', $type, null, $options);
+
+        $this->assertMatchesXpath($this->renderRow($form->createView()), '//*[@aria-invalid]', 0);
+
+        $form->addError(new FormError('[trans]Error[/trans]'));
+
+        $this->assertMatchesXpath($this->renderRow($form->createView()), '//*[self::input or self::select][@aria-invalid="true"]', $fields);
+    }
+
     public function testLabelWithCustomTextPassedAsOption()
     {
         $form = $this->factory->createNamed('name', 'Symfony\Component\Form\Extension\Core\Type\TextType', null, [

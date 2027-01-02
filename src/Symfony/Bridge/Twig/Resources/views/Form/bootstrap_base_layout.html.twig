@@ -41,6 +41,7 @@
         {{- block('form_widget_simple') -}}
     {%- else -%}
         {% set attr = attr|merge({class: (attr.class|default('') ~ ' form-inline')|trim}) -%}
+        {%- set field_attr = attr|filter((value, name) => 'aria-invalid' == name) -%}
         <div {{ block('widget_container_attributes') }}>
             {{- form_errors(form.date) -}}
             {{- form_errors(form.time) -}}
@@ -54,8 +55,8 @@
                 {%- if form.time.second is defined %}{{ form_label(form.time.second) }}{% endif -%}
             </div>
 
-            {{- form_widget(form.date, form.date.vars.compound ? {datetime: true} : {datetime: true, attr: {'aria-label': form.date.vars.attr['aria-label'] ?? field_label(form.date) ?? false}}) -}}
-            {{- form_widget(form.time, form.time.vars.compound ? {datetime: true} : {datetime: true, attr: {'aria-label': form.time.vars.attr['aria-label'] ?? field_label(form.time) ?? false}}) -}}
+            {{- form_widget(form.date, {datetime: true, attr: form.date.vars.compound ? field_attr : field_attr|merge({'aria-label': form.date.vars.attr['aria-label'] ?? field_label(form.date) ?? false})}) -}}
+            {{- form_widget(form.time, {datetime: true, attr: form.time.vars.compound ? field_attr : field_attr|merge({'aria-label': form.time.vars.attr['aria-label'] ?? field_label(form.time) ?? false})}) -}}
         </div>
     {%- endif -%}
 {%- endblock datetime_widget %}
@@ -65,6 +66,7 @@
         {{- block('form_widget_simple') -}}
     {%- else -%}
         {%- set attr = attr|merge({class: (attr.class|default('') ~ ' form-inline')|trim}) -%}
+        {%- set field_attr = attr|filter((value, name) => 'aria-invalid' == name) -%}
         {%- if datetime is not defined or not datetime -%}
             <div {{ block('widget_container_attributes') -}}>
         {%- endif %}
@@ -77,9 +79,9 @@
         {%- endif -%}
 
             {{- date_pattern|replace({
-                '{{ year }}': form_widget(form.year),
-                '{{ month }}': form_widget(form.month),
-                '{{ day }}': form_widget(form.day),
+                '{{ year }}': form_widget(form.year, {attr: field_attr}),
+                '{{ month }}': form_widget(form.month, {attr: field_attr}),
+                '{{ day }}': form_widget(form.day, {attr: field_attr}),
             })|raw -}}
         {%- if datetime is not defined or not datetime -%}
             </div>
@@ -92,13 +94,14 @@
         {{- block('form_widget_simple') -}}
     {%- else -%}
         {%- set attr = attr|merge({class: (attr.class|default('') ~ ' form-inline')|trim}) -%}
+        {%- set field_attr = attr|filter((value, name) => 'aria-invalid' == name) -%}
         {%- if datetime is not defined or false == datetime -%}
             <div {{ block('widget_container_attributes') -}}>
         {%- endif -%}
         {%- if label is not same as(false) -%}<div class="sr-only">{{ form_label(form.hour) }}</div>{%- endif -%}
-        {{- form_widget(form.hour) -}}
-        {%- if with_minutes -%}:{%- if label is not same as(false) -%}<div class="sr-only">{{ form_label(form.minute) }}</div>{%- endif -%}{{ form_widget(form.minute) }}{%- endif -%}
-        {%- if with_seconds -%}:{%- if label is not same as(false) -%}<div class="sr-only">{{ form_label(form.second) }}</div>{%- endif -%}{{ form_widget(form.second) }}{%- endif -%}
+        {{- form_widget(form.hour, {attr: field_attr}) -}}
+        {%- if with_minutes -%}:{%- if label is not same as(false) -%}<div class="sr-only">{{ form_label(form.minute) }}</div>{%- endif -%}{{ form_widget(form.minute, {attr: field_attr}) }}{%- endif -%}
+        {%- if with_seconds -%}:{%- if label is not same as(false) -%}<div class="sr-only">{{ form_label(form.second) }}</div>{%- endif -%}{{ form_widget(form.second, {attr: field_attr}) }}{%- endif -%}
         {%- if datetime is not defined or false == datetime -%}
             </div>
         {%- endif -%}
@@ -110,6 +113,7 @@
         {{- block('form_widget_simple') -}}
     {%- else -%}
         {%- set attr = attr|merge({class: (attr.class|default('') ~ ' form-inline')|trim}) -%}
+        {%- set field_attr = attr|filter((value, name) => 'aria-invalid' == name) -%}
         <div {{ block('widget_container_attributes') }}>
             {{- form_errors(form) -}}
             <div class="table-responsive">
@@ -127,18 +131,18 @@
                     </thead>
                     <tbody>
                     <tr>
-                        {%- if with_years %}<td>{{ form_widget(form.years) }}</td>{% endif -%}
-                        {%- if with_months %}<td>{{ form_widget(form.months) }}</td>{% endif -%}
-                        {%- if with_weeks %}<td>{{ form_widget(form.weeks) }}</td>{% endif -%}
-                        {%- if with_days %}<td>{{ form_widget(form.days) }}</td>{% endif -%}
-                        {%- if with_hours %}<td>{{ form_widget(form.hours) }}</td>{% endif -%}
-                        {%- if with_minutes %}<td>{{ form_widget(form.minutes) }}</td>{% endif -%}
-                        {%- if with_seconds %}<td>{{ form_widget(form.seconds) }}</td>{% endif -%}
+                        {%- if with_years %}<td>{{ form_widget(form.years, {attr: field_attr}) }}</td>{% endif -%}
+                        {%- if with_months %}<td>{{ form_widget(form.months, {attr: field_attr}) }}</td>{% endif -%}
+                        {%- if with_weeks %}<td>{{ form_widget(form.weeks, {attr: field_attr}) }}</td>{% endif -%}
+                        {%- if with_days %}<td>{{ form_widget(form.days, {attr: field_attr}) }}</td>{% endif -%}
+                        {%- if with_hours %}<td>{{ form_widget(form.hours, {attr: field_attr}) }}</td>{% endif -%}
+                        {%- if with_minutes %}<td>{{ form_widget(form.minutes, {attr: field_attr}) }}</td>{% endif -%}
+                        {%- if with_seconds %}<td>{{ form_widget(form.seconds, {attr: field_attr}) }}</td>{% endif -%}
                     </tr>
                     </tbody>
                 </table>
             </div>
-            {%- if with_invert %}{{ form_widget(form.invert) }}{% endif -%}
+            {%- if with_invert %}{{ form_widget(form.invert, {attr: field_attr}) }}{% endif -%}
         </div>
     {%- endif -%}
 {%- endblock dateinterval_widget -%}

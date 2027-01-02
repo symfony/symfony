@@ -57,50 +57,51 @@
         {{- block('form_widget_simple') -}}
     {%- else -%}
         {%- set attr = attr|merge({class: (attr.class|default('') ~ ' form-inline')|trim}) -%}
+        {%- set field_attr = attr|filter((value, name) => 'aria-invalid' == name) -%}
         <div {{ block('widget_container_attributes') }}>
             {%- if with_years -%}
             <div class="col-auto">
                 {{ form_label(form.years) }}
-                {{ form_widget(form.years) }}
+                {{ form_widget(form.years, {attr: field_attr}) }}
             </div>
             {%- endif -%}
             {%- if with_months -%}
             <div class="col-auto">
                 {{ form_label(form.months) }}
-                {{ form_widget(form.months) }}
+                {{ form_widget(form.months, {attr: field_attr}) }}
             </div>
             {%- endif -%}
             {%- if with_weeks -%}
             <div class="col-auto">
                 {{ form_label(form.weeks) }}
-                {{ form_widget(form.weeks) }}
+                {{ form_widget(form.weeks, {attr: field_attr}) }}
             </div>
             {%- endif -%}
             {%- if with_days -%}
             <div class="col-auto">
                 {{ form_label(form.days) }}
-                {{ form_widget(form.days) }}
+                {{ form_widget(form.days, {attr: field_attr}) }}
             </div>
             {%- endif -%}
             {%- if with_hours -%}
             <div class="col-auto">
                 {{ form_label(form.hours) }}
-                {{ form_widget(form.hours) }}
+                {{ form_widget(form.hours, {attr: field_attr}) }}
             </div>
             {%- endif -%}
             {%- if with_minutes -%}
             <div class="col-auto">
                 {{ form_label(form.minutes) }}
-                {{ form_widget(form.minutes) }}
+                {{ form_widget(form.minutes, {attr: field_attr}) }}
             </div>
             {%- endif -%}
             {%- if with_seconds -%}
             <div class="col-auto">
                 {{ form_label(form.seconds) }}
-                {{ form_widget(form.seconds) }}
+                {{ form_widget(form.seconds, {attr: field_attr}) }}
             </div>
             {%- endif -%}
-            {%- if with_invert %}{{ form_widget(form.invert) }}{% endif -%}
+            {%- if with_invert %}{{ form_widget(form.invert, {attr: field_attr}) }}{% endif -%}
         </div>
     {%- endif -%}
 {%- endblock dateinterval_widget %}

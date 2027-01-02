@@ -28,6 +28,7 @@
             {% set attr = attr|merge({class: (attr.class|default('') ~ ' is-invalid')|trim}) -%}
             {% set valid = true %}
         {% endif %}
+        {%- set field_attr = attr|filter((value, name) => 'aria-invalid' == name) -%}
         {%- if datetime is not defined or not datetime -%}
             <div {{ block('widget_container_attributes') -}}>
         {%- endif %}
@@ -40,9 +41,9 @@
         {%- endif -%}
         <div class="input-group">
             {{- date_pattern|replace({
-                '{{ year }}': form_widget(form.year),
-                '{{ month }}': form_widget(form.month),
-                '{{ day }}': form_widget(form.day),
+                '{{ year }}': form_widget(form.year, {attr: field_attr}),
+                '{{ month }}': form_widget(form.month, {attr: field_attr}),
+                '{{ day }}': form_widget(form.day, {attr: field_attr}),
             })|raw -}}
         </div>
         {%- if datetime is not defined or not datetime -%}
@@ -59,6 +60,7 @@
             {% set attr = attr|merge({class: (attr.class|default('') ~ ' is-invalid')|trim}) -%}
             {% set valid = true %}
         {% endif %}
+        {%- set field_attr = attr|filter((value, name) => 'aria-invalid' == name) -%}
         {%- if datetime is not defined or false == datetime -%}
             <div {{ block('widget_container_attributes') -}}>
         {%- endif -%}
@@ -72,14 +74,14 @@
         {% if with_minutes or with_seconds %}
             <div class="input-group">
         {% endif %}
-        {{- form_widget(form.hour) -}}
+        {{- form_widget(form.hour, {attr: field_attr}) -}}
         {%- if with_minutes -%}
             <span class="input-group-text">:</span>
-            {{- form_widget(form.minute) -}}
+            {{- form_widget(form.minute, {attr: field_attr}) -}}
         {%- endif -%}
         {%- if with_seconds -%}
             <span class="input-group-text">:</span>
-            {{- form_widget(form.second) -}}
+            {{- form_widget(form.second, {attr: field_attr}) -}}
         {%- endif -%}
         {% if with_minutes or with_seconds %}
             </div>
@@ -98,10 +100,11 @@
             {% set attr = attr|merge({class: (attr.class|default('') ~ ' is-invalid')|trim}) -%}
             {% set valid = true %}
         {% endif %}
+        {%- set field_attr = attr|filter((value, name) => 'aria-invalid' == name) %}
         <div {{ block('widget_container_attributes') }}>
-            {{- form_widget(form.date, form.date.vars.compound ? {datetime: true} : {datetime: true, attr: {'aria-label': form.date.vars.attr['aria-label'] ?? field_label(form.date) ?? false}}) -}}
+            {{- form_widget(form.date, {datetime: true, attr: form.date.vars.compound ? field_attr : field_attr|merge({'aria-label': form.date.vars.attr['aria-label'] ?? field_label(form.date) ?? false})}) -}}
             {{- form_errors(form.date) -}}
-            {{- form_widget(form.time, form.time.vars.compound ? {datetime: true} : {datetime: true, attr: {'aria-label': form.time.vars.attr['aria-label'] ?? field_label(form.time) ?? false}}) -}}
+            {{- form_widget(form.time, {datetime: true, attr: form.time.vars.compound ? field_attr : field_attr|merge({'aria-label': form.time.vars.attr['aria-label'] ?? field_label(form.time) ?? false})}) -}}
             {{- form_errors(form.time) -}}
         </div>
     {%- endif -%}
@@ -115,50 +118,51 @@
             {% set attr = attr|merge({class: (attr.class|default('') ~ ' is-invalid')|trim}) -%}
             {% set valid = true %}
         {% endif %}
+        {%- set field_attr = attr|filter((value, name) => 'aria-invalid' == name) %}
         <div {{ block('widget_container_attributes') }}>
             {%- if with_years -%}
                 <div class="col-auto mb-3">
                     {{ form_label(form.years) }}
-                    {{ form_widget(form.years) }}
+                    {{ form_widget(form.years, {attr: field_attr}) }}
                 </div>
             {%- endif -%}
             {%- if with_months -%}
                 <div class="col-auto mb-3">
                     {{ form_label(form.months) }}
-                    {{ form_widget(form.months) }}
+                    {{ form_widget(form.months, {attr: field_attr}) }}
                 </div>
             {%- endif -%}
             {%- if with_weeks -%}
                 <div class="col-auto mb-3">
                     {{ form_label(form.weeks) }}
-                    {{ form_widget(form.weeks) }}
+                    {{ form_widget(form.weeks, {attr: field_attr}) }}
                 </div>
             {%- endif -%}
             {%- if with_days -%}
                 <div class="col-auto mb-3">
                     {{ form_label(form.days) }}
-                    {{ form_widget(form.days) }}
+                    {{ form_widget(form.days, {attr: field_attr}) }}
                 </div>
             {%- endif -%}
             {%- if with_hours -%}
                 <div class="col-auto mb-3">
                     {{ form_label(form.hours) }}
-                    {{ form_widget(form.hours) }}
+                    {{ form_widget(form.hours, {attr: field_attr}) }}
                 </div>
             {%- endif -%}
             {%- if with_minutes -%}
                 <div class="col-auto mb-3">
                     {{ form_label(form.minutes) }}
-                    {{ form_widget(form.minutes) }}
+                    {{ form_widget(form.minutes, {attr: field_attr}) }}
                 </div>
             {%- endif -%}
             {%- if with_seconds -%}
                 <div class="col-auto mb-3">
                     {{ form_label(form.seconds) }}
-                    {{ form_widget(form.seconds) }}
+                    {{ form_widget(form.seconds, {attr: field_attr}) }}
                 </div>
             {%- endif -%}
-            {%- if with_invert %}{{ form_widget(form.invert) }}{% endif -%}
+            {%- if with_invert %}{{ form_widget(form.invert, {attr: field_attr}) }}{% endif -%}
         </div>
     {%- endif -%}
 {%- endblock dateinterval_widget %}

@@ -1,0 +1,15 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2027-01-02T11:30:05Z
+
+Good catch, PyYAML agrees with your version.
+
+One case still needed the removed code. This correctly gives `foobar` today, but gave `foo bar` with the PR:
+
+```yaml
+key:
+  !!str "foo\
+  bar"
+```
+
+So I pushed a small change. Quoted strings that come after a tag are now parsed like the other quoted strings. This also fixes them when they have a line with `: ` or `#`.

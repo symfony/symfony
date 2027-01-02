@@ -15,6 +15,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\RequiresFunction;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
+use Revolt\EventLoop;
 use Symfony\Component\EventDispatcher\EventDispatcher;
 use Symfony\Component\Tui\Ansi\AnsiUtils;
 use Symfony\Component\Tui\Event\InputEvent;
@@ -2274,6 +2275,145 @@ class TuiTest extends TestCase
         yield 'height change in GNU screen in Termux' => ['0.118', 'STY=1234.pts-0.localhost', 40, 12, true];
         yield 'height change in zellij in Termux' => ['0.118', 'ZELLIJ=0', 40, 12, true];
         yield 'height change elsewhere' => [null, null, 40, 12, true];
+    }
+
+    public function testSuspendGivesTheTerminalBackWhileTheCallbackRuns()
+    {
+        $terminal = new VirtualTerminal(40, 10);
+        $tui = new Tui(null, $terminal);
+        $tui->add($text = new TextWidget('Hello'));
+        $during = $result = null;
+
+        EventLoop::queue(static function () use ($tui, $terminal, $text, &$during, &$result): void {
+            $tui->processRender();
+            $terminal->consumeOutput();
+            $result = $tui->suspend(static function () use ($tui, $terminal, $text, &$during): string {
+                $during = $terminal->consumeOutput();
+                $text->setText('World');
+                $tui->processRender();
+                $during .= $terminal->consumeOutput();
+
+                return 'result';
+            });
+            EventLoop::delay(0.02, $tui->stop(...));
+        });
+        $tui->run();
+
+        $this->assertSame('result', $result);
+        $this->assertStringContainsString("\x1b[?25h", $during, 'The cursor is shown.');
+        $this->assertStringNotContainsString('World', $during, 'Nothing is drawn while suspended.');
+        $this->assertStringContainsString('World', $terminal->getOutput(), 'The TUI is drawn again before run() returns.');
+    }
+
+    public function testSuspendResumesAfterAnException()
+    {
+        $terminal = new VirtualTerminal(40, 10);
+        $tui = new Tui(null, $terminal);
+        $tui->add(new TextWidget('Hello'));
+        $tui->start();
+        $tui->processRender();
+
+        try {
+            $tui->suspend(static fn () => throw new \RuntimeException('Failed.'));
+            $this->fail('The exception must propagate.');
+        } catch (\RuntimeException $e) {
+            $this->assertSame('Failed.', $e->getMessage());
+        }
+
+        $terminal->consumeOutput();
+        $tui->processRender();
+        $this->assertStringContainsString('Hello', $terminal->consumeOutput());
+        $tui->stop();
+    }
+
+    public function testStopWhileSuspendedEndsRun()
+    {
+        $terminal = new VirtualTerminal(40, 10);
+        $tui = new Tui(null, $terminal);
+        EventLoop::queue(static fn () => $tui->suspend(static function () use ($tui, $terminal): void {
+            $terminal->clearOutput();
+            $tui->suspend(static fn () => null);
+            $tui->stop();
+        }));
+        $tui->run();
+
+        $this->assertFalse($tui->isRunning());
+        $this->assertSame('', $terminal->getOutput(), 'Neither the nested call nor the end takes the terminal again.');
+    }
+
+    public function testSuspendRunsTheCallbackWhenNotRunning()
+    {
+        $terminal = new VirtualTerminal(40, 10);
+        $tui = new Tui(null, $terminal);
+
+        $this->assertSame('result', $tui->suspend(static fn (): string => 'result'));
+        $this->assertFalse($tui->isRunning());
+        $this->assertSame('', $terminal->getOutput());
+    }
+
+    public function testOverlappingSuspensionsGiveTheTerminalBackUntilTheLastEnds()
+    {
+        $terminal = new VirtualTerminal(40, 10);
+        $tui = new Tui(null, $terminal);
+        $tui->add(new TextWidget('Hello'));
+        $wait = static function (float $seconds): void {
+            $suspension = EventLoop::getSuspension();
+            EventLoop::delay($seconds, static fn () => $suspension->resume());
+            $suspension->suspend();
+        };
+        $during = null;
+        EventLoop::queue(static fn () => $tui->suspend(static fn () => $wait(0.02)));
+        EventLoop::queue(static function () use ($tui, $terminal, $wait, &$during): void {
+            $tui->suspend(static function () use ($terminal, $wait, &$during): void {
+                $terminal->clearOutput();
+                $wait(0.06);
+                $during = $terminal->consumeOutput();
+            });
+            EventLoop::delay(0.02, $tui->stop(...));
+        });
+        $tui->run();
+
+        $this->assertSame('', $during);
+        $this->assertStringContainsString('Hello', $terminal->getOutput());
+    }
+
+    #[RequiresFunction('pcntl_signal')]
+    #[RequiresFunction('posix_kill')]
+    public function testInterruptsDoNotEndTheProcessWhileSuspended()
+    {
+        [$output, $status] = $this->runFixture('interrupt_while_suspended.php');
+
+        // The status can have one more bit, when the signal also dumps the core
+        $this->assertSame(\SIGINT, $status & 0x7F, $output);
+        $this->assertStringContainsString('[program ended by 2][suspended][resumed]', preg_replace('/\x1b\[[\d;?<>]*[a-zA-Z]|[\r\n]/', '', $output));
+    }
+
+    public function testATickCallbackDoesNotRunWhileSuspended()
+    {
+        $terminal = new VirtualTerminal(40, 10);
+        $tui = new Tui(null, $terminal);
+        $ticks = $before = $after = 0;
+        $tui->onTick(static function () use (&$ticks): bool {
+            ++$ticks;
+
+            return true;
+        });
+        EventLoop::delay(0.03, static function () use ($tui, &$ticks, &$before, &$after): void {
+            $tui->suspend(static function () use ($tui, &$ticks, &$before, &$after): void {
+                $before = $ticks;
+                $suspension = EventLoop::getSuspension();
+                EventLoop::delay(0.03, static fn () => $tui->requestRender());
+                EventLoop::delay(0.06, static fn () => $suspension->resume());
+                $suspension->suspend();
+                $after = $ticks;
+            });
+            EventLoop::delay(0.05, $tui->stop(...));
+        });
+        $tui->run();
+
+        $this->assertGreaterThan(0, $before);
+        $this->assertSame($before, $after, 'The loop can run in the callback, the TUI does not.');
+        $this->assertGreaterThan($after, $ticks);
     }
 
     public function testExitDuringRunRestoresTheTerminal()

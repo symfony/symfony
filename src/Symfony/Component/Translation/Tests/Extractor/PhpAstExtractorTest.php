@@ -257,6 +257,28 @@ final class PhpAstExtractorTest extends TestCase
         $this->assertSame(['message from a valid file' => 'message from a valid file'], $catalogue->all('messages'));
     }
 
+    public function testExtractionOfConstantsReadFromRelativeClassNames()
+    {
+        $extractor = new PhpAstExtractor([new TransMethodVisitor(), new TranslatableMessageVisitor(), new ConstraintVisitor()]);
+        $catalogue = new MessageCatalogue('en');
+
+        $extractor->extract(__DIR__.'/../Fixtures/RelativeConstants/', $catalogue);
+
+        $this->assertEquals([
+            'emails' => [
+                'message from "self"' => 'message from "self"',
+                'message from "static"' => 'message from "static"',
+                'message from "parent"' => 'message from "parent"',
+            ],
+            'validators' => [
+                'constraint message from "self"' => 'constraint message from "self"',
+            ],
+            'messages' => [
+                'message after the constant' => 'message after the constant',
+            ],
+        ], $catalogue->all());
+    }
+
     public static function resourcesProvider(): array
     {
         $directory = __DIR__.'/../Fixtures/extractor-ast/';

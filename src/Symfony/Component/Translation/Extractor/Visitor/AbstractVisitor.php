@@ -126,7 +126,8 @@ abstract class AbstractVisitor
                 if (false !== $constant && \is_string($constant->getValue())) {
                     return $constant->getValue();
                 }
-            } catch (\ReflectionException) {
+            } catch (\ReflectionException|\Error) {
+                // the class doesn't exist or cannot be loaded, e.g. because its parent is missing
             }
         }
 

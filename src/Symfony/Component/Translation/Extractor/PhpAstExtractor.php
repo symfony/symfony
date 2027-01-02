@@ -18,6 +18,7 @@ use PhpParser\Parser;
 use PhpParser\ParserFactory;
 use Symfony\Component\Finder\Finder;
 use Symfony\Component\Translation\Extractor\Visitor\AbstractVisitor;
+use Symfony\Component\Translation\Extractor\Visitor\RelativeClassNameResolver;
 use Symfony\Component\Translation\MessageCatalogue;
 
 /**
@@ -51,6 +52,9 @@ final class PhpAstExtractor extends AbstractFileExtractor implements ExtractorIn
             // This is needed to resolve namespaces in class methods/constants.
             $nameResolver = new NodeVisitor\NameResolver();
             $traverser->addVisitor($nameResolver);
+
+            // This is needed to read constants from "self", "static" and "parent".
+            $traverser->addVisitor(new RelativeClassNameResolver());
 
             foreach ($this->visitors as $visitor) {
                 $visitor->initialize($catalogue, $file, $this->prefix);

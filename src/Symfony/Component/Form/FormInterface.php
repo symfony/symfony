@@ -18,6 +18,8 @@ use Symfony\Component\PropertyAccess\PropertyPathInterface;
  *
  * @author Bernhard Schussek <bschussek@gmail.com>
  *
+ * @method bool isSubmittedAndValid() Returns whether the form has been submitted and is valid.
+ *
  * @extends \ArrayAccess<string, FormInterface>
  * @extends \Traversable<string, FormInterface>
  */

@@ -211,6 +211,11 @@ class Button implements \IteratorAggregate, FormInterface
         return $this->submitted;
     }
 
+    public function isSubmittedAndValid(): bool
+    {
+        return $this->isSubmitted() && $this->isValid();
+    }
+
     /**
      * Returns the name by which the button is identified in forms.
      */

@@ -657,6 +657,11 @@ class Form implements \IteratorAggregate, FormInterface, ClearableErrorsInterfac
         return $this->submitted;
     }
 
+    public function isSubmittedAndValid(): bool
+    {
+        return $this->isSubmitted() && $this->isValid();
+    }
+
     public function isSynchronized(): bool
     {
         return null === $this->transformationFailure;

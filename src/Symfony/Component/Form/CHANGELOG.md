@@ -4,6 +4,7 @@ CHANGELOG
 8.3
 ---
 
+ * Add `Form::isSubmittedAndValid()` to check whether a form has been submitted and is valid
  * Add `FormTypeGuesserInterface::guessMinLength()` and infer `minlength` from `Length` constraints for text inputs
  * Add a default `pattern` attribute to `DateIntervalType` when `widget` is `single_text`
  * Add `<prefix>_entry` block prefixes to the entries and prototypes of `CollectionType` and `PolymorphicCollectionType`, one per block prefix of the collection

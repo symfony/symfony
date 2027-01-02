@@ -199,8 +199,22 @@ class ImportMapManager
             return $addedEntries;
         }
 
+        // a dependency must not replace an entry that gives its name to another file, e.g. "vue" to "vue/dist/vue.esm-bundler.js"
+        $specifiers = [];
+        foreach ($importMapEntries as $entry) {
+            $specifiers[$entry->importName] = $entry->packageModuleSpecifier ?? '';
+        }
+        foreach ($packagesToRequire as $requireOptions) {
+            $specifiers[$requireOptions->importName] = $requireOptions->packageModuleSpecifier;
+        }
+
         $resolvedPackages = $this->resolver->resolvePackages($packagesToRequire);
         foreach ($resolvedPackages as $resolvedPackage) {
+            $packageSpecifier = $resolvedPackage->requireOptions->packageModuleSpecifier;
+            if ($packageSpecifier !== ($specifiers[$resolvedPackage->requireOptions->importName] ?? $packageSpecifier)) {
+                continue;
+            }
+
             $newEntry = $this->importMapConfigReader->createRemoteEntry(
                 $resolvedPackage->requireOptions->importName,
                 $resolvedPackage->type,

@@ -214,6 +214,87 @@ class ImportMapManagerTest extends TestCase
         ];
     }
 
+    #[DataProvider('provideEntriesNamedLikeADependency')]
+    public function testRequireKeepsTheEntriesNamedLikeADependency(ImportMapEntry $vueEntry)
+    {
+        $this->packageResolver = $this->createStub(PackageResolverInterface::class);
+        $this->packageResolver->method('resolvePackages')->willReturn([
+            self::resolvedPackage('vue-router', '4.5.1'),
+            self::resolvedPackage('vue', '3.5.13'),
+            self::resolvedPackage('@vue/devtools-api', '6.6.4'),
+        ]);
+        $manager = $this->createImportMapManager();
+        $this->mockImportMap([$vueEntry]);
+
+        $this->configReader->expects($this->once())
+            ->method('writeEntries')
+            ->with($this->callback(function (ImportMapEntries $entries) use ($vueEntry) {
+                $this->assertCount(3, $entries);
+                $this->assertSame($vueEntry, $entries->get('vue'));
+
+                return true;
+            }))
+        ;
+
+        $addedEntries = $manager->require([new PackageRequireOptions('vue-router')]);
+
+        $this->assertSame(['vue-router', '@vue/devtools-api'], array_column($addedEntries, 'importName'));
+    }
+
+    public static function provideEntriesNamedLikeADependency(): iterable
+    {
+        yield 'another file of the package' => [self::createRemoteEntry('vue', '3.5.13', null, ImportMapType::JS, 'vue/dist/vue.esm-bundler.js')];
+        yield 'local file' => [self::createLocalEntry('vue', './assets/vue.js')];
+        yield 'local file with the same logical path' => [self::createLocalEntry('vue', 'vue')];
+    }
+
+    public function testUpdateKeepsTheEntriesNamedLikeADependency()
+    {
+        $this->packageResolver = $this->createStub(PackageResolverInterface::class);
+        $this->packageResolver->method('resolvePackages')->willReturn([
+            new ResolvedImportMapPackage(new PackageRequireOptions('vue/dist/vue.esm-bundler.js', null, 'vue'), '3.5.14', ImportMapType::JS),
+            self::resolvedPackage('vue-router', '4.5.1'),
+            self::resolvedPackage('vue', '3.5.13'),
+        ]);
+        $manager = $this->createImportMapManager();
+        $this->mockImportMap([
+            self::createRemoteEntry('vue', '3.5.13', null, ImportMapType::JS, 'vue/dist/vue.esm-bundler.js'),
+            self::createRemoteEntry('vue-router', '4.5.0'),
+        ]);
+
+        $this->configReader->expects($this->once())
+            ->method('writeEntries')
+            ->with($this->callback(function (ImportMapEntries $entries) {
+                $this->assertCount(2, $entries);
+                $this->assertSame('vue/dist/vue.esm-bundler.js', $entries->get('vue')->packageModuleSpecifier);
+                $this->assertSame('3.5.14', $entries->get('vue')->version);
+
+                return true;
+            }))
+        ;
+
+        $manager->update();
+    }
+
+    public function testRequireReplacesTheEntryOfARequiredPackage()
+    {
+        $this->packageResolver = $this->createStub(PackageResolverInterface::class);
+        $this->packageResolver->method('resolvePackages')->willReturn([self::resolvedPackage('vue', '3.5.13')]);
+        $manager = $this->createImportMapManager();
+        $this->mockImportMap([self::createRemoteEntry('vue', '3.5.13', null, ImportMapType::JS, 'vue/dist/vue.esm-bundler.js')]);
+
+        $this->configReader->expects($this->once())
+            ->method('writeEntries')
+            ->with($this->callback(function (ImportMapEntries $entries) {
+                $this->assertSame('vue', $entries->get('vue')->packageModuleSpecifier);
+
+                return true;
+            }))
+        ;
+
+        $manager->require([new PackageRequireOptions('vue')]);
+    }
+
     public function testRemove()
     {
         $manager = $this->createImportMapManager();

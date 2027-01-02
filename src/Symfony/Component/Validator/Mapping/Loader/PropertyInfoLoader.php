@@ -15,6 +15,7 @@ use Symfony\Component\PropertyInfo\PropertyAccessExtractorInterface;
 use Symfony\Component\PropertyInfo\PropertyListExtractorInterface;
 use Symfony\Component\PropertyInfo\PropertyTypeExtractorInterface;
 use Symfony\Component\PropertyInfo\Type as PropertyInfoType;
+use Symfony\Component\TypeInfo\Type\ArrayShapeType;
 use Symfony\Component\TypeInfo\Type as TypeInfoType;
 use Symfony\Component\TypeInfo\Type\BuiltinType;
 use Symfony\Component\TypeInfo\Type\CollectionType;
@@ -170,7 +171,14 @@ final class PropertyInfoLoader implements LoaderInterface
                 }
 
                 if ($type instanceof CollectionType) {
-                    $this->handleAllConstraint($property, $allConstraint, $type->getCollectionValueType(), $metadata);
+                    $valueType = $type->getCollectionValueType();
+
+                    // the value type of an array shape doesn't include the one of its extra keys
+                    if ($type instanceof ArrayShapeType && null !== $extraValueType = $type->getExtraValueType()) {
+                        $valueType = CollectionType::mergeCollectionValueTypes([$valueType, $extraValueType]);
+                    }
+
+                    $this->handleAllConstraint($property, $allConstraint, $valueType, $metadata);
                 }
 
                 if (null !== $typeConstraint = $this->getTypeConstraint($type)) {

@@ -11,6 +11,9 @@
 
 namespace Symfony\Component\Cache\Tests\Adapter;
 
+use Psr\Cache\CacheItemPoolInterface;
+use Psr\Log\NullLogger;
+use Symfony\Component\Cache\Adapter\RedisTagAwareAdapter;
 use Symfony\Component\Cache\PruneableInterface;
 
 trait RedisTagAwarePruneTestTrait
@@ -112,6 +115,60 @@ trait RedisTagAwarePruneTestTrait
         $this->assertTrue($pool->getItem($key)->isHit());
 
         $pool->deleteItem($key);
+    }
+
+    public function testInvalidateTagsWithManyItems()
+    {
+        $pool = $this->createCachePool();
+        $keys = $this->saveTaggedItems($pool, 'many-items', 1001);
+
+        $this->assertTrue($pool->invalidateTags(['many-items']));
+        $this->assertSame([], $this->getHits($pool, $keys));
+    }
+
+    public function testPruneFinishesInvalidationsThatFailedToDeleteItems()
+    {
+        $pool = $this->createCachePool();
+        $keys = $this->saveTaggedItems($pool, 'prune-interrupted', 50);
+
+        $failingPool = new class(self::$redis, str_replace('\\', '.', static::class)) extends RedisTagAwareAdapter {
+            protected function doDelete(array $ids): bool
+            {
+                return false;
+            }
+        };
+        $failingPool->setLogger(new NullLogger());
+
+        $this->assertSame(!$failingPool->invalidateTags(['prune-interrupted']), (bool) $this->getHits($pool, $keys));
+        $pool->save($pool->getItem('prune-after')->set('value')->tag('prune-interrupted'));
+
+        $this->assertTrue($pool->prune());
+        $this->assertSame([], $this->getHits($pool, $keys));
+        $this->assertTrue($pool->getItem('prune-after')->isHit());
+    }
+
+    private function saveTaggedItems(CacheItemPoolInterface $pool, string $tag, int $count): array
+    {
+        $keys = [];
+        for ($i = 0; $i < $count; ++$i) {
+            $keys[] = $key = $tag.'-'.$i;
+            $pool->saveDeferred($pool->getItem($key)->set('value')->tag($tag));
+        }
+        $this->assertTrue($pool->commit());
+
+        return $keys;
+    }
+
+    private function getHits(CacheItemPoolInterface $pool, array $keys): array
+    {
+        $hits = [];
+        foreach ($pool->getItems($keys) as $key => $item) {
+            if ($item->isHit()) {
+                $hits[] = $key;
+            }
+        }
+
+        return $hits;
     }
 
     private function getPruneRawKey(string $key): string

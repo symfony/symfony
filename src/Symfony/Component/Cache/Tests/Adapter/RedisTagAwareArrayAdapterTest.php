@@ -39,4 +39,24 @@ class RedisTagAwareArrayAdapterTest extends RedisArrayAdapterTest
 
         return $adapter;
     }
+
+    public function testInvalidateTagsWithSeveralNodes()
+    {
+        [$host, $port] = explode(':', getenv('REDIS_HOST')) + [1 => 6379];
+        if (!\in_array($host, ['localhost', '127.0.0.1'], true)) {
+            $this->markTestSkipped('A local Redis server is required.');
+        }
+
+        $redis = new \RedisArray(['localhost:'.$port, '127.0.0.1:'.$port]);
+        foreach ($redis->_hosts() as $database => $node) {
+            $redis->_instance($node)->select(1 + $database);
+        }
+
+        $pool = new RedisTagAwareAdapter($redis, str_replace('\\', '.', __CLASS__));
+        $keys = $this->saveTaggedItems($pool, 'nodes', 20);
+        $this->assertCount(2, array_unique(array_map(static fn ($key) => $redis->_target(str_replace('\\', '.', __CLASS__).':'.$key), $keys)));
+
+        $this->assertTrue($pool->invalidateTags(['nodes']));
+        $this->assertSame([], $this->getHits($pool, $keys));
+    }
 }

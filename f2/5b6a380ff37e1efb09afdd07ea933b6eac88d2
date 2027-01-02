@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2027-01-02T05:02:18Z
+
+Thank you @ozhantr. The Validator component had the same two messages for the week and the email, so I corrected them in this PR too.

@@ -17,11 +17,18 @@ use Symfony\Component\EventDispatcher\EventDispatcher;
 use Symfony\Component\Messenger\Envelope;
 use Symfony\Component\Messenger\Event\WorkerMessageFailedEvent;
 use Symfony\Component\Messenger\EventListener\StopWorkerOnMessageLimitListener;
+use Symfony\Component\Messenger\MessageBus;
 use Symfony\Component\Messenger\MessageBusInterface;
+use Symfony\Component\Messenger\Middleware\SendMessageMiddleware;
 use Symfony\Component\Messenger\Transport\InMemory\InMemoryTransport;
+use Symfony\Component\Messenger\Transport\Sender\SendersLocatorInterface;
+use Symfony\Component\Messenger\Transport\Serialization\PhpSerializer;
 use Symfony\Component\Messenger\Worker;
+use Symfony\Component\Notifier\Channel\ChannelPolicy;
+use Symfony\Component\Notifier\Channel\ChatChannel;
 use Symfony\Component\Notifier\EventListener\SendFailedMessageToNotifierListener;
 use Symfony\Component\Notifier\Notification\Notification;
+use Symfony\Component\Notifier\Notifier;
 use Symfony\Component\Notifier\NotifierInterface;
 use Symfony\Component\Notifier\Recipient\Recipient;
 use Symfony\Component\Notifier\Recipient\RecipientInterface;
@@ -110,8 +117,45 @@ class SendFailedMessageToNotifierListenerTest extends TestCase
         $this->assertCount(1, $transport->getRejected());
     }
 
+    public function testItSendsNothingWhenItsOwnNotificationFails()
+    {
+        $dispatcher = new EventDispatcher();
+        $transport = new InMemoryTransport(new PhpSerializer());
+        $bus = $this->createBus($transport, $dispatcher);
+        $dispatcher->addSubscriber(new SendFailedMessageToNotifierListener(new Notifier(['chat' => new ChatChannel(null, $bus)], new ChannelPolicy(['high' => ['chat']]))));
+
+        $dispatcher->dispatch($this->createEvent(new \RuntimeException('Boom')));
+        $this->assertCount(1, $transport->getSent());
+
+        $dispatcher->dispatch(new WorkerMessageFailedEvent($transport->getSent()[0], 'receiver', new \RuntimeException('The chat is down')));
+        $this->assertCount(1, $transport->getSent());
+    }
+
+    public function testItSendsANotificationWhenAMessageSentAfterItsOwnNotificationFails()
+    {
+        $dispatcher = new EventDispatcher();
+        $transport = new InMemoryTransport(new PhpSerializer());
+        $bus = $this->createBus($transport, $dispatcher);
+        $dispatcher->addSubscriber(new SendFailedMessageToNotifierListener(new Notifier(['chat' => new ChatChannel(null, $bus)], new ChannelPolicy(['high' => ['chat']]))));
+
+        $dispatcher->dispatch($this->createEvent(new \RuntimeException('Boom')));
+        $bus->dispatch(new \stdClass());
+        $this->assertCount(2, $transport->getSent());
+
+        $dispatcher->dispatch(new WorkerMessageFailedEvent($transport->getSent()[1], 'receiver', new \RuntimeException('Boom')));
+        $this->assertCount(3, $transport->getSent());
+    }
+
     private function createEvent(\Throwable $throwable): WorkerMessageFailedEvent
     {
         return new WorkerMessageFailedEvent(new Envelope(new \stdClass()), 'receiver', $throwable);
+    }
+
+    private function createBus(InMemoryTransport $transport, EventDispatcher $dispatcher): MessageBus
+    {
+        $sendersLocator = $this->createStub(SendersLocatorInterface::class);
+        $sendersLocator->method('getSenders')->willReturn(['async' => $transport]);
+
+        return new MessageBus([new SendMessageMiddleware($sendersLocator, $dispatcher)]);
     }
 }

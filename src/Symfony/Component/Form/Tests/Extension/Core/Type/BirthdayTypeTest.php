@@ -11,6 +11,7 @@
 
 namespace Symfony\Component\Form\Tests\Extension\Core\Type;
 
+use PHPUnit\Framework\Attributes\TestWith;
 use Symfony\Component\Form\Extension\Core\Type\BirthdayType;
 use Symfony\Component\OptionsResolver\Exception\InvalidOptionsException;
 
@@ -67,5 +68,40 @@ class BirthdayTypeTest extends DateTypeTest
         $formView = $form->createView();
         $this->assertArrayNotHasKey('min', $formView->vars['attr']);
         $this->assertArrayNotHasKey('max', $formView->vars['attr']);
+    }
+
+    public function testAutocompleteIsKeptWhenWidgetIsSingleText()
+    {
+        $view = $this->factory->create(static::TESTED_TYPE, null, [
+            'widget' => 'single_text',
+            'attr' => ['autocomplete' => 'bday'],
+        ])->createView();
+
+        $this->assertSame('bday', $view->vars['attr']['autocomplete']);
+    }
+
+    #[TestWith(['text', 'bday'])]
+    #[TestWith(['choice', 'bday'])]
+    #[TestWith(['choice', 'section-partner bday'])]
+    public function testAutocompleteIsSplitBetweenTheFields(string $widget, string $autocomplete)
+    {
+        $view = $this->factory->create(static::TESTED_TYPE, null, [
+            'widget' => $widget,
+            'attr' => ['class' => 'birth-date', 'autocomplete' => $autocomplete],
+        ])->createView();
+
+        $this->assertSame(['class' => 'birth-date'], $view->vars['attr']);
+        $this->assertSame($autocomplete.'-year', $view['year']->vars['attr']['autocomplete']);
+        $this->assertSame($autocomplete.'-month', $view['month']->vars['attr']['autocomplete']);
+        $this->assertSame($autocomplete.'-day', $view['day']->vars['attr']['autocomplete']);
+    }
+
+    public function testFieldsHaveNoAutocompleteByDefault()
+    {
+        $view = $this->factory->create(static::TESTED_TYPE, null, ['widget' => 'text'])->createView();
+
+        $this->assertArrayNotHasKey('autocomplete', $view['year']->vars['attr']);
+        $this->assertArrayNotHasKey('autocomplete', $view['month']->vars['attr']);
+        $this->assertArrayNotHasKey('autocomplete', $view['day']->vars['attr']);
     }
 }

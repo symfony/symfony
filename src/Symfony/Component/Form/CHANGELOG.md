@@ -16,6 +16,7 @@ CHANGELOG
  * Guess the `accept` attribute of `FileType` from the `extensions` option of the `File` and `Image` constraints
  * Guess `FileType` with the `multiple` option for an `All` constraint that contains a `File` or `Image` constraint
  * Add the `error_translation_locale` option to `FormType` to translate the error messages of a form in another locale than the one of the translator
+ * Split the `bday` value of the `autocomplete` attribute of `BirthdayType` between the year, month and day fields when `widget` is `text` or `choice`
 
 8.2
 ---

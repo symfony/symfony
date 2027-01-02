@@ -12,6 +12,7 @@ CHANGELOG
  * Add the `form_flow_stepper()` function to render the steps of a `FormFlow`
  * Add the `junit` format to the `lint:twig` command
  * Accept enum cases as places in the `workflow_has_marked_place()` and `workflow_metadata()` functions
+ * Add support for `? :`, `?:`, `??` and `default` expressions when extracting translation messages from Twig templates
 
 8.2
 ---

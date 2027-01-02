@@ -61,13 +61,18 @@ class CookieTest extends TestCase
         $this->assertInstanceOf(Cookie::class, Cookie::create($name));
     }
 
-    public function testRawValuesCannotContainSemicolons()
+    #[TestWith(['a; domain=b'])]
+    #[TestWith(["a\r\nX-Foo: b"])]
+    #[TestWith(["a\rb"])]
+    #[TestWith(["a\nb"])]
+    #[TestWith(["a\0b"])]
+    public function testRawValuesCannotContainSemicolonsLineBreaksAndNulBytes(string $value)
     {
         $factories = [
-            static fn () => Cookie::create('MyCookie', 'a; domain=b', 0, '/', null, null, false, true),
-            static fn () => Cookie::create('MyCookie', 'a', 0, '/', null, null, false, true)->withValue('a; domain=b'),
-            static fn () => Cookie::create('MyCookie', 'a; domain=b')->withRaw(),
-            static fn () => Cookie::fromString('MyCookie=a%3B domain=b', true)->withRaw(),
+            static fn () => Cookie::create('MyCookie', $value, 0, '/', null, null, false, true),
+            static fn () => Cookie::create('MyCookie', 'a', 0, '/', null, null, false, true)->withValue($value),
+            static fn () => Cookie::create('MyCookie', $value)->withRaw(),
+            static fn () => Cookie::fromString('MyCookie='.rawurlencode($value), true)->withRaw(),
         ];
 
         foreach ($factories as $factory) {

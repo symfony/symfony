@@ -1066,6 +1066,20 @@ abstract class AbstractLayoutTestCase extends FormLayoutTestCase
         );
     }
 
+    public function testTranslatableGroupLabelsWhenChoiceTranslationDomainIsFalse()
+    {
+        if (!class_exists(BoundsType::class)) {
+            $this->markTestSkipped('Requires symfony/form 8.2+.');
+        }
+
+        // the "choice_translation_domain" option of this type is false by default
+        $form = $this->factory->createNamed('name', 'Symfony\Component\Form\Extension\Core\Type\CountryType', null, [
+            'group_by' => static fn () => new TranslatableMessage('Europe'),
+        ]);
+
+        $this->assertMatchesXpath($this->renderWidget($form->createView()), '//optgroup[@label="[trans]Europe[/trans]"]');
+    }
+
     public function testMultipleChoice()
     {
         $form = $this->factory->createNamed('name', 'Symfony\Component\Form\Extension\Core\Type\ChoiceType', ['&a'], [

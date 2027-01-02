@@ -651,25 +651,28 @@ abstract class AbstractString implements \Stringable, \JsonSerializable
             $ellipsisLength = 0;
         }
 
+        // for UnicodeString, "\r\n" is a single character that contains neither "\r" nor "\n"
+        $wordBreaks = [' ', "\r\n", "\r", "\n", "\t"];
+
         $desiredLength = $length;
         if (TruncateMode::WordAfter === $cut || !$cut) {
-            if (null === $length = $this->indexOf([' ', "\r", "\n", "\t"], ($length ?: 1) - 1)) {
+            if (null === $length = $this->indexOf($wordBreaks, ($length ?: 1) - 1)) {
                 return clone $this;
             }
 
             $length += $ellipsisLength;
-        } elseif (TruncateMode::WordBefore === $cut && null !== $this->indexOf([' ', "\r", "\n", "\t"], ($length ?: 1) - 1)) {
+        } elseif (TruncateMode::WordBefore === $cut && null !== $this->indexOf($wordBreaks, ($length ?: 1) - 1)) {
             $length += $ellipsisLength;
         }
 
         $str = $this->slice(0, $length - $ellipsisLength);
 
         if (TruncateMode::WordBefore === $cut) {
-            if (0 === $ellipsisLength && $desiredLength === $this->indexOf([' ', "\r", "\n", "\t"], $length)) {
+            if (0 === $ellipsisLength && $desiredLength === $this->indexOf($wordBreaks, $length)) {
                 return $str;
             }
 
-            $str = $str->beforeLast([' ', "\r", "\n", "\t"]);
+            $str = $str->beforeLast($wordBreaks);
         }
 
         return $ellipsisLength ? $str->trimEnd()->append($ellipsis) : $str;

@@ -82,6 +82,18 @@ class SchedulerBundle extends AbstractBundle
                                 ->info('Whether a task that missed several runs runs only once instead of once per missed run.')
                                 ->defaultFalse()
                             ->end()
+                            ->scalarNode('max_run_delay')
+                                ->resolvesAtCompileTime()
+                                ->info('How late a run may start before it is skipped, as a number of seconds or a duration like "30 minutes".')
+                                ->defaultNull()
+                                ->validate()
+                                    ->always(static function ($delay) {
+                                        (new Schedule())->maxRunDelay($delay);
+
+                                        return $delay;
+                                    })
+                                ->end()
+                            ->end()
                         ->end()
                     ->end()
                 ->end()

@@ -16,6 +16,7 @@ use Symfony\Component\Lock\LockInterface;
 use Symfony\Component\Scheduler\Event\FailureEvent;
 use Symfony\Component\Scheduler\Event\PostRunEvent;
 use Symfony\Component\Scheduler\Event\PreRunEvent;
+use Symfony\Component\Scheduler\Exception\InvalidArgumentException;
 use Symfony\Component\Scheduler\Exception\LogicException;
 use Symfony\Contracts\Cache\CacheInterface;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
@@ -28,6 +29,7 @@ final class Schedule implements ScheduleProviderInterface
     private ?CacheInterface $state = null;
     private bool $shouldRestart = false;
     private bool $onlyLastMissed = false;
+    private ?\DateInterval $maxRunDelay = null;
     private ?EventDispatcher $listeners = null;
 
     /**
@@ -156,6 +158,48 @@ final class Schedule implements ScheduleProviderInterface
     public function shouldProcessOnlyLastMissedRun(): bool
     {
         return $this->onlyLastMissed;
+    }
+
+    /**
+     * Sets how late a run may start: a run that is due for longer than this delay is skipped instead of started.
+     *
+     * @param \DateInterval|string|int|null $delay A date interval, a number of seconds, an ISO 8601 duration like "PT30M", a relative date string like "30 minutes", or null to never skip a run
+     *
+     * @return $this
+     */
+    public function maxRunDelay(\DateInterval|string|int|null $delay): static
+    {
+        if (\is_int($delay) || \is_string($delay) && ctype_digit($delay)) {
+            if (0 >= $delay = (int) $delay) {
+                throw new InvalidArgumentException(\sprintf('The maximum run delay must be a positive number of seconds, %d given.', $delay));
+            }
+
+            $delay = new \DateInterval('PT'.$delay.'S');
+        } elseif (\is_string($delay)) {
+            try {
+                $delay = 'P' === ($delay[0] ?? '') ? new \DateInterval($delay) : \DateInterval::createFromDateString($delay);
+            } catch (\Exception $e) {
+                throw new InvalidArgumentException(\sprintf('Invalid maximum run delay "%s": a number of seconds, an ISO 8601 duration or a relative date string like "30 minutes" is expected.', $delay), 0, $e);
+            }
+        }
+
+        if (null !== $delay && ($origin = new \DateTimeImmutable('@0'))->add($delay) <= $origin) {
+            throw new InvalidArgumentException('The maximum run delay must be a positive duration.');
+        }
+
+        // the length of a month depends on the date: "1 month -30 days" is one day in January and minus two days in February
+        if (null !== $delay && ($delay->invert || 0 > min($delay->y, $delay->m, $delay->d, $delay->h, $delay->i, $delay->s, $delay->f))) {
+            throw new InvalidArgumentException('The maximum run delay cannot mix positive and negative parts.');
+        }
+
+        $this->maxRunDelay = $delay;
+
+        return $this;
+    }
+
+    public function getMaxRunDelay(): ?\DateInterval
+    {
+        return $this->maxRunDelay;
     }
 
     /**

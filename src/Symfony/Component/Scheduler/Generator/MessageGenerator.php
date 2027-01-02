@@ -126,13 +126,17 @@ final class MessageGenerator implements MessageGeneratorInterface
                 // this worker might have done this run already, but it couldn't save it because another one had the lock
                 $unsaved = $this->unsavedRun && $id === $this->unsavedRun[1] && $time == $this->unsavedRun[0] ? $this->unsavedRun[2] : 0;
                 $sent = true === $unsaved ? 0 : max($unsaved, $done[$id] ?? 0);
+                // a run that would start later than the maximum delay is skipped, the next one will come; a run that already started goes on
+                // the clock is read again because the previous runs were handled in between, and the delay is added in UTC to be elapsed time when the clocks change
+                $skip = !$sent && ($maxRunDelay = $this->schedule->getMaxRunDelay()) && $time->setTimezone(new \DateTimeZone('UTC'))->add($maxRunDelay) < $this->clock->now();
                 $size = 0;
                 $started = $failed = false;
                 $retried = 0 === ($done[$id] ?? null);
                 try {
-                    $messages = true === $unsaved ? [] : $recurringMessage->getMessages($context);
+                    // a skipped run sends nothing, and is saved in the checkpoint as a run that is done: it doesn't start after a restart either
+                    $messages = $skip || true === $unsaved ? [] : $recurringMessage->getMessages($context);
                     // other providers might not return the same messages after a restart
-                    if ($recurringMessage->getProvider() instanceof StaticMessageProvider) {
+                    if (!$skip && $recurringMessage->getProvider() instanceof StaticMessageProvider) {
                         $size = \count($messages);
                         $messages = \array_slice($messages, $sent);
                     }

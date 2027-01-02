@@ -13,6 +13,7 @@ namespace Symfony\Component\Scheduler\Tests;
 
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
+use Symfony\Component\Config\Definition\Exception\InvalidConfigurationException;
 use Symfony\Component\DependencyInjection\Compiler\MergeExtensionConfigurationPass;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Exception\LogicException;
@@ -104,6 +105,7 @@ class SchedulerBundleTest extends TestCase
                     'cache_pool' => 'cache.scheduler',
                     'lock_factory' => 'lock.factory',
                     'process_only_last_missed_run' => true,
+                    'max_run_delay' => '30 minutes',
                 ],
                 'attributes' => [
                     'cache_pool' => 'cache.scheduler',
@@ -118,6 +120,7 @@ class SchedulerBundleTest extends TestCase
         $this->assertCount(1, $schedule->getRecurringMessages());
         $this->assertSame($container->get('test.cache'), $schedule->getState());
         $this->assertTrue($schedule->shouldProcessOnlyLastMissedRun());
+        $this->assertSame(30, $schedule->getMaxRunDelay()->i);
 
         $lock = $container->get('test.lock_factory')->createLock('scheduler_default');
         $this->assertTrue($lock->acquire());
@@ -128,6 +131,21 @@ class SchedulerBundleTest extends TestCase
         $this->assertSame($container->get('test.cache'), $schedule->getState());
         $this->assertNull($schedule->getLock());
         $this->assertFalse($schedule->shouldProcessOnlyLastMissedRun());
+        $this->assertNull($schedule->getMaxRunDelay());
+    }
+
+    public function testInvalidMaxRunDelayIsRejectedWhenTheContainerIsBuilt()
+    {
+        $kernel = new TestSchedulerKernel('test', true, $this->varDir, [
+            'schedules' => [
+                'default' => ['max_run_delay' => '-30 minutes'],
+            ],
+        ]);
+
+        $this->expectException(InvalidConfigurationException::class);
+        $this->expectExceptionMessage('Invalid configuration for path "scheduler.schedules.default.max_run_delay": The maximum run delay must be a positive duration.');
+
+        $kernel->boot();
     }
 
     public function testStatefulScheduleUsesTheSchedulerCachePoolAndTheLockFactory()

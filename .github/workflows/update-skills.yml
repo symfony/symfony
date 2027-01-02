@@ -1,0 +1,20 @@
+name: Update the shared agent skills
+
+on:
+  schedule:
+    - cron: '23 6 * * 1'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  update-skills:
+    name: Update the skills
+    if: github.repository == 'symfony/symfony'
+    permissions:
+      contents: write
+      pull-requests: write
+    uses: symfony/skills/.github/workflows/update-copies.yml@main # zizmor: ignore[unpinned-uses]
+    with:
+      # The oldest maintained branch that has the skills
+      branch: '7.4'

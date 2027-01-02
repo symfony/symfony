@@ -38,7 +38,7 @@ use Symfony\Component\KeyManagement\Bridge\DoctrineOrm\Attribute\BlindIndexed;
 final class BlindIndexListener
 {
     /**
-     * @var array<class-string, list<array{\ReflectionProperty, \ReflectionProperty, string}>>
+     * @var array<class-string, list<array{list<\ReflectionProperty>, \ReflectionProperty, \ReflectionProperty, string}>>
      */
     private array $indexed = [];
 
@@ -73,20 +73,27 @@ final class BlindIndexListener
     {
         $written = false;
 
-        foreach ($this->indexedProperties($classMetadata) as [$source, $target, $index]) {
-            if (!$source->isInitialized($entity)) {
+        foreach ($this->indexedProperties($classMetadata) as [$path, $source, $target, $index]) {
+            $object = $entity;
+            foreach ($path as $embedded) {
+                if (!$embedded->isInitialized($object) || null === $object = $embedded->getValue($object)) {
+                    continue 2;
+                }
+            }
+
+            if (!$source->isInitialized($object)) {
                 continue;
             }
 
-            $value = $source->getValue($entity);
+            $value = $source->getValue($object);
             if (null !== $value && !\is_string($value) && !$value instanceof \Stringable) {
-                throw new \LogicException(\sprintf('The property "%s::$%s" holds a value of type "%s", which "%s" cannot index: a blind index is derived from a string.', $entity::class, $source->name, get_debug_type($value), BlindIndexed::class));
+                throw new \LogicException(\sprintf('The property "%s::$%s" holds a value of type "%s", which "%s" cannot index: a blind index is derived from a string.', $object::class, $source->name, get_debug_type($value), BlindIndexed::class));
             }
 
             $tag = null === $value ? null : $this->indexes->get($index)->of($value);
 
-            if (!$target->isInitialized($entity) || $target->getValue($entity) !== $tag) {
-                $target->setValue($entity, $tag);
+            if (!$target->isInitialized($object) || $target->getValue($object) !== $tag) {
+                $target->setValue($object, $tag);
                 $written = true;
             }
         }
@@ -99,7 +106,7 @@ final class BlindIndexListener
      *
      * A flush walks every entity it holds, and most of them carry no index at all.
      *
-     * @return list<array{\ReflectionProperty, \ReflectionProperty, string}>
+     * @return list<array{list<\ReflectionProperty>, \ReflectionProperty, \ReflectionProperty, string}> The properties leading to the embeddable that holds the index, empty for the entity itself, then the source, the target and the name of the index
      */
     private function indexedProperties(ClassMetadata $classMetadata): array
     {
@@ -109,6 +116,53 @@ final class BlindIndexListener
             return $this->indexed[$class];
         }
 
+        $holders = ['' => [$class, []]];
+        foreach ($classMetadata->embeddedClasses as $field => $embedded) {
+            [$holder, $path] = $holders[null === $embedded->declaredField ? '' : $embedded->declaredField.'.'];
+            $path[] = self::propertiesOf($holder)[$embedded->originalField ?? $field];
+            $holders[$field.'.'] = [$embedded->class, $path];
+        }
+
+        $indexed = [];
+        foreach ($holders as $prefix => [$holder, $path]) {
+            $properties = self::propertiesOf($holder);
+
+            foreach ($properties as $target) {
+                foreach ($target->getAttributes(BlindIndexed::class) as $attribute) {
+                    $attribute = $attribute->newInstance();
+
+                    if (!isset($properties[$attribute->property])) {
+                        throw new \LogicException(\sprintf('The property "%s::$%s" is indexed by "%s::$%s", but no such property is declared on that entity.', $holder, $attribute->property, $holder, $target->name));
+                    }
+
+                    if (!$classMetadata->hasField($prefix.$target->name)) {
+                        throw new \LogicException(\sprintf('The property "%s::$%s" carries "%s" but is not a mapped column, so the tag it holds would never be persisted.', $holder, $target->name, BlindIndexed::class));
+                    }
+
+                    $source = $properties[$attribute->property];
+                    if ((null === $source->getType() || $source->getType()->allowsNull()) && !($target->getType()?->allowsNull() ?? true)) {
+                        throw new \LogicException(\sprintf('The property "%s::$%s" may be null, but "%s::$%s", which indexes it, does not accept null: declare it nullable.', $holder, $source->name, $holder, $target->name));
+                    }
+
+                    if (!$this->indexes->has($attribute->index)) {
+                        throw new \LogicException(\sprintf('No blind index named "%s" is registered, as "%s::$%s" requires. Tag an index service with that name, or check the name the attribute states.', $attribute->index, $holder, $target->name));
+                    }
+
+                    $indexed[] = [$path, $source, $target, $attribute->index];
+                }
+            }
+        }
+
+        return $this->indexed[$class] = $indexed;
+    }
+
+    /**
+     * @param class-string $class
+     *
+     * @return array<string, \ReflectionProperty>
+     */
+    private static function propertiesOf(string $class): array
+    {
         $properties = [];
         for ($reflection = new \ReflectionClass($class); false !== $reflection; $reflection = $reflection->getParentClass()) {
             foreach ($reflection->getProperties() as $property) {
@@ -116,32 +170,6 @@ final class BlindIndexListener
             }
         }
 
-        $indexed = [];
-        foreach ($properties as $target) {
-            foreach ($target->getAttributes(BlindIndexed::class) as $attribute) {
-                $attribute = $attribute->newInstance();
-
-                if (!isset($properties[$attribute->property])) {
-                    throw new \LogicException(\sprintf('The property "%s::$%s" is indexed by "%s::$%s", but no such property is declared on that entity.', $class, $attribute->property, $class, $target->name));
-                }
-
-                if (!$classMetadata->hasField($target->name)) {
-                    throw new \LogicException(\sprintf('The property "%s::$%s" carries "%s" but is not a mapped column, so the tag it holds would never be persisted.', $class, $target->name, BlindIndexed::class));
-                }
-
-                $source = $properties[$attribute->property];
-                if ((null === $source->getType() || $source->getType()->allowsNull()) && !($target->getType()?->allowsNull() ?? true)) {
-                    throw new \LogicException(\sprintf('The property "%s::$%s" may be null, but "%s::$%s", which indexes it, does not accept null: declare it nullable.', $class, $source->name, $class, $target->name));
-                }
-
-                if (!$this->indexes->has($attribute->index)) {
-                    throw new \LogicException(\sprintf('No blind index named "%s" is registered, as "%s::$%s" requires. Tag an index service with that name, or check the name the attribute states.', $attribute->index, $class, $target->name));
-                }
-
-                $indexed[] = [$source, $target, $attribute->index];
-            }
-        }
-
-        return $this->indexed[$class] = $indexed;
+        return $properties;
     }
 }

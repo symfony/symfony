@@ -70,7 +70,7 @@ namespace Symfony\Component\KeyManagement\Bridge\DoctrineOrm\Attribute;
 final class BlindIndexed
 {
     /**
-     * @param string $property Name of the property this one indexes, declared on the same entity
+     * @param string $property Name of the property this one indexes, declared on the same entity or embeddable
      * @param string $index    Name of the blind index deriving the tag, which is what its service is tagged with
      */
     public function __construct(

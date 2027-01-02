@@ -34,6 +34,7 @@ use Symfony\Component\Security\Core\Authentication\Token\NullToken;
 use Symfony\Component\Security\Core\Authentication\Token\RememberMeToken;
 use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorage;
 use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInterface;
+use Symfony\Component\Security\Core\Authentication\Token\SwitchUserToken;
 use Symfony\Component\Security\Core\Authentication\Token\TokenInterface;
 use Symfony\Component\Security\Core\Authentication\Token\UsernamePasswordToken;
 use Symfony\Component\Security\Core\Authorization\AccessDecision;
@@ -745,6 +746,21 @@ class ExceptionListenerTest extends TestCase
         $this->createExceptionListener($tokenStorage, $trustResolver, null, $entryPoint)->onKernelException($event);
 
         $this->assertSame('Log in', $event->getResponse()->getContent());
+    }
+
+    public function testAnImpersonatorIsNotAskedToReAuthenticate()
+    {
+        $tokenStorage = new TokenStorage();
+        $tokenStorage->setToken($token = new SwitchUserToken(new InMemoryUser('ryan', 'password', ['ROLE_USER']), 'key', ['ROLE_USER'], $this->createTokenStorageWithAToken()->getToken()));
+        $event = $this->createEvent($this->decideFor($token, [AuthenticatedVoter::IS_AUTHENTICATED_RECENTLY]));
+
+        $entryPoint = $this->createMock(ReAuthenticatingEntryPoint::class);
+        $entryPoint->expects($this->never())->method($this->anything());
+
+        $this->createExceptionListener($tokenStorage, new AuthenticationTrustResolver(), null, $entryPoint)->onKernelException($event);
+
+        $this->assertFalse($event->hasResponse());
+        $this->assertInstanceOf(AccessDeniedHttpException::class, $event->getThrowable());
     }
 
     public function testReAuthenticationEntryPointIsNotStartedWithoutTheDecision()

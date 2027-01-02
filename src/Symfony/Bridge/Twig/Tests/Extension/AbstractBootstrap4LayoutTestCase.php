@@ -25,6 +25,7 @@ use Symfony\Component\Form\Extension\Core\Type\RangeType;
 use Symfony\Component\Form\Extension\Core\Type\TextType;
 use Symfony\Component\Form\Extension\Core\Type\TimeType;
 use Symfony\Component\Form\FormError;
+use Symfony\Component\Translation\TranslatableMessage;
 
 /**
  * Abstract class providing test cases for the Bootstrap 4 Twig form theme.
@@ -1152,6 +1153,16 @@ abstract class AbstractBootstrap4LayoutTestCase extends AbstractBootstrap3Layout
     ]
 '
         );
+    }
+
+    public function testFileWithTranslatablePlaceholderWhenTranslationDomainIsFalse()
+    {
+        $form = $this->factory->createNamed('name', FileType::class, null, [
+            'attr' => ['placeholder' => new TranslatableMessage('Custom Placeholder')],
+            'translation_domain' => false,
+        ]);
+
+        $this->assertMatchesXpath($this->renderWidget($form->createView()), '//label[@for="name"][.="[trans]Custom Placeholder[/trans]"]');
     }
 
     public function testMoney()

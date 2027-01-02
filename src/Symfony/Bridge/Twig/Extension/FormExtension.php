@@ -173,11 +173,11 @@ final class FormExtension extends AbstractExtension
 
     private function createFieldTranslation(TranslatableInterface|string|null $value, array $parameters, string|false|null $domain): ?string
     {
+        if ($this->translator && $value instanceof TranslatableInterface) {
+            return $value->trans($this->translator);
+        }
         if (!$this->translator || !$value || false === $domain) {
             return null !== $value ? (string) $value : null;
-        }
-        if ($value instanceof TranslatableInterface) {
-            return $value->trans($this->translator);
         }
 
         return $this->translator->trans($value, $parameters, $domain);

@@ -961,6 +961,11 @@ abstract class AbstractBootstrap5LayoutTestCase extends AbstractBootstrap4Layout
         $this->markTestSkipped('The Bootstrap 5 form theme does not use the file widget shipped with the Bootstrap 4 theme.');
     }
 
+    public function testFileWithTranslatablePlaceholderWhenTranslationDomainIsFalse()
+    {
+        $this->markTestSkipped('The Bootstrap 5 form theme does not use the file widget shipped with the Bootstrap 4 theme.');
+    }
+
     public function testFileWithGroup()
     {
         $form = $this->factory->createNamed('name', FileType::class);

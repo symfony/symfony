@@ -24,6 +24,7 @@ use PHPUnit\Framework\Attributes\RequiresPhpExtension;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\ResponseInterface;
+use Symfony\Component\HttpClient\Chunk\ErrorChunk;
 use Symfony\Component\HttpClient\DecoratorTrait;
 use Symfony\Component\HttpClient\Exception\InvalidArgumentException;
 use Symfony\Component\HttpClient\Exception\TransportException;
@@ -856,6 +857,57 @@ class GuzzleHttpHandlerTest extends TestCase
         }
     }
 
+    public function testIdleTimeoutBeforeTheHeadersRejectsWithConnectException()
+    {
+        $client = new class(new MockHttpClient()) implements HttpClientInterface {
+            use DecoratorTrait;
+
+            public function stream(SymfonyResponseInterface|iterable $responses, ?float $timeout = null): ResponseStreamInterface
+            {
+                return new ResponseStream((static function () use ($responses): \Generator {
+                    foreach ($responses as $response) {
+                        yield $response => new ErrorChunk(0, 'Idle timeout reached for "https://example.com/".');
+                    }
+                })());
+            }
+        };
+        $handler = new GuzzleHttpHandler($client);
+
+        $this->expectException(ConnectException::class);
+        $this->expectExceptionMessage('Idle timeout reached for "https://example.com/".');
+
+        $handler(new Request('GET', 'https://example.com/'), [])->wait();
+    }
+
+    public function testIdleTimeoutAfterTheHeadersRejectsWithRequestException()
+    {
+        $mockResponse = new MockResponse(['partial body', '', 'late body']);
+        $handler = new GuzzleHttpHandler(new MockHttpClient($mockResponse));
+
+        $promise = $handler(new Request('GET', 'https://example.com/'), []);
+
+        try {
+            $promise->wait();
+            $this->fail('Expected RequestException');
+        } catch (RequestException $e) {
+            $this->assertSame('Idle timeout reached for "https://example.com/".', $e->getMessage());
+            $this->assertSame('partial body', (string) $e->getResponse()->getBody());
+        }
+    }
+
+    public function testExecuteRejectsTheResponsesThatReachTheirIdleTimeout()
+    {
+        $handler = new GuzzleHttpHandler(new MockHttpClient([new MockResponse(['partial body', '', 'late body']), new MockResponse('ok')]));
+
+        $p1 = $handler(new Request('GET', 'https://example.com/slow'), []);
+        $p2 = $handler(new Request('GET', 'https://example.com/ok'), []);
+
+        $handler->execute();
+
+        $this->assertSame(PromiseInterface::REJECTED, $p1->getState());
+        $this->assertSame('ok', (string) $p2->wait()->getBody());
+    }
+
     public function testMidStreamTransportErrorRejectsWithRequestException()
     {
         $client = new MockHttpClient(static fn () => new MockResponse((static function (): \Generator {
@@ -1294,6 +1346,19 @@ class GuzzleHttpHandlerTest extends TestCase
         $this->assertSame(2, (PromiseInterface::FULFILLED === $p1->getState()) + (PromiseInterface::FULFILLED === $p2->getState()));
         $this->assertSame('one', (string) $p1->wait()->getBody());
         $this->assertSame('two', (string) $p2->wait()->getBody());
+    }
+
+    public function testTickDoesNotRejectTheResponsesThatHaveNoActivityYet()
+    {
+        $handler = new GuzzleHttpHandler(new MockHttpClient(new MockResponse(['early ', '', 'late'])));
+
+        $promise = $handler(new Request('GET', 'https://example.com/'), []);
+
+        while (PromiseInterface::PENDING === $promise->getState()) {
+            $handler->tick(0);
+        }
+
+        $this->assertSame('early late', (string) $promise->wait()->getBody());
     }
 
     public function testNonStandardStatusCodeAbove599IsPreserved()

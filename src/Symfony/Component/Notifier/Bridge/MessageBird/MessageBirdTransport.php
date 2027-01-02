@@ -18,6 +18,7 @@ use Symfony\Component\Notifier\Message\SentMessage;
 use Symfony\Component\Notifier\Message\SmsMessage;
 use Symfony\Component\Notifier\Transport\AbstractTransport;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
+use Symfony\Contracts\HttpClient\Exception\DecodingExceptionInterface;
 use Symfony\Contracts\HttpClient\Exception\TransportExceptionInterface;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 
@@ -74,13 +75,17 @@ final class MessageBirdTransport extends AbstractTransport
         }
 
         if (201 !== $statusCode) {
-            if (!isset($response->toArray(false)['errors'])) {
-                throw new TransportException('Unable to send the SMS.', $response);
+            try {
+                $error = $response->toArray(false);
+            } catch (DecodingExceptionInterface) {
+                $error = [];
             }
 
-            $error = $response->toArray(false)['errors'];
+            if (!isset($error['errors'])) {
+                throw new TransportException('Unable to send the SMS: '.$response->getContent(false), $response);
+            }
 
-            throw new TransportException('Unable to send the SMS: '.($error[0]['description'] ?? 'Unknown reason'), $response);
+            throw new TransportException('Unable to send the SMS: '.($error['errors'][0]['description'] ?? 'Unknown reason'), $response);
         }
 
         $success = $response->toArray(false);

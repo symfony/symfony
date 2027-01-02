@@ -60,6 +60,11 @@ final class Translator extends BaseTranslator implements WarmableInterface
     /**
      * @var string[]
      */
+    private array $unloadedLocales = [];
+
+    /**
+     * @var string[]
+     */
     private array $vendors;
 
     /**
@@ -105,6 +110,7 @@ final class Translator extends BaseTranslator implements WarmableInterface
         }
 
         $localesToWarmUp = array_unique($this->enabledLocales ?: array_merge($this->getFallbackLocales(), [$this->getLocale()], $this->resourceLocales));
+        $unloadedLocales = $this->unloadedLocales;
 
         while (null !== $locale = array_shift($localesToWarmUp)) {
             // reset catalogue in case it's already loaded during the dump of the other locales.
@@ -113,6 +119,7 @@ final class Translator extends BaseTranslator implements WarmableInterface
             }
 
             $this->loadCatalogue($locale);
+            $unloadedLocales = array_merge($unloadedLocales, array_keys($this->catalogues));
 
             // only keep the catalogues that the next locales fall back to
             $fallbackLocales = [];
@@ -127,7 +134,20 @@ final class Translator extends BaseTranslator implements WarmableInterface
             }
         }
 
+        $this->unloadedLocales = array_unique($unloadedLocales);
+
         return [];
+    }
+
+    public function getCatalogues(): array
+    {
+        // load the catalogues that the warmup unloaded to save memory
+        foreach ($this->unloadedLocales as $locale) {
+            $this->loadCatalogue($locale);
+        }
+        $this->unloadedLocales = [];
+
+        return parent::getCatalogues();
     }
 
     public function addResource(string $format, mixed $resource, string $locale, ?string $domain = null): void

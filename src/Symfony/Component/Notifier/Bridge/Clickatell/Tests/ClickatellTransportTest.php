@@ -88,4 +88,14 @@ final class ClickatellTransportTest extends TransportTestCase
 
         $this->assertSame('0', $body['text'] ?? null);
     }
+
+    public function testSendWithErrorResponseThatIsNotJson()
+    {
+        $transport = self::createTransport(new MockHttpClient(new MockResponse('<h1>Bad gateway</h1>', ['http_code' => 502])));
+
+        $this->expectException(TransportException::class);
+        $this->expectExceptionMessage('Unable to send SMS with Clickatell: Error code 502 with message "<h1>Bad gateway</h1>" ().');
+
+        $transport->send(new SmsMessage('+33612345678', 'Hello!'));
+    }
 }

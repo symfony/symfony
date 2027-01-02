@@ -581,6 +581,73 @@ class ConnectionTest extends TestCase
         $this->assertSame(['b2'], array_column($connection->get(), 'id'));
     }
 
+    #[Group('time-sensitive')]
+    public function testFirstKeepaliveGivesTheBufferedMessagesAKnownTimeout()
+    {
+        ClockMock::register(Connection::class);
+        $client = $this->createMock(SqsClient::class);
+        $client->expects($this->exactly(2))->method('receiveMessage')->willReturn(
+            ResultMockFactory::create(ReceiveMessageResult::class, ['Messages' => [
+                new Message(['ReceiptHandle' => 'first', 'Body' => 'foo']),
+                new Message(['ReceiptHandle' => 'second', 'Body' => 'foo']),
+                new Message(['ReceiptHandle' => 'taken', 'Body' => 'foo']),
+                new Message(['ReceiptHandle' => 'last', 'Body' => 'foo']),
+            ]]),
+            ResultMockFactory::create(ReceiveMessageResult::class, ['Messages' => [
+                new Message(['ReceiptHandle' => 'next', 'Body' => 'foo']),
+                new Message(['ReceiptHandle' => 'next but one', 'Body' => 'foo']),
+            ]]),
+        );
+        $keptAlive = [];
+        $client->method('changeMessageVisibility')->willReturnCallback(static function (array $params) use (&$keptAlive) {
+            $keptAlive[] = $params['ReceiptHandle'].' '.$params['VisibilityTimeout'];
+
+            return 'taken' === $params['ReceiptHandle']
+                ? ResultMockFactory::createFailing(Result::class, 400, 'Message is not available for visibility timeout change.')
+                : ResultMockFactory::create(Result::class);
+        });
+        $connection = new Connection(['auto_setup' => false], $client, 'https://sqs.us-east-2.amazonaws.com/123456789012/MyQueue');
+
+        $this->assertSame('first', $connection->get()[0]['id']);
+        ClockMock::sleep(5);
+        $connection->keepalive('first', 5);
+        $connection->keepalive('another message of the worker', 5);
+        $this->assertSame(['first 35', 'second 35', 'taken 35', 'last 35', 'another message of the worker 35'], $keptAlive);
+
+        $keptAlive = [];
+        $this->assertSame('second', $connection->get()[0]['id']);
+        ClockMock::sleep(30);
+        $connection->keepalive('second', 5);
+        // the last message is left to the other workers
+        $this->assertSame(['second 35'], $keptAlive);
+
+        $this->assertSame('next', $connection->get()[0]['id']);
+        ClockMock::sleep(36);
+        $this->assertSame('next but one', $connection->get()[0]['id']);
+    }
+
+    #[Group('time-sensitive')]
+    public function testKeepaliveDoesNotExtendTheTimeoutOfTheBufferedMessages()
+    {
+        ClockMock::register(Connection::class);
+        $client = $this->createMock(SqsClient::class);
+        $client->method('receiveMessage')->willReturn(
+            ResultMockFactory::create(ReceiveMessageResult::class, ['Messages' => [
+                new Message(['ReceiptHandle' => 'first', 'Body' => 'foo']),
+                new Message(['ReceiptHandle' => 'expired', 'Body' => 'foo']),
+            ]]),
+            ResultMockFactory::create(ReceiveMessageResult::class, ['Messages' => []]),
+        );
+        $client->expects($this->once())->method('changeMessageVisibility')->willReturn(ResultMockFactory::create(Result::class));
+        $connection = new Connection(['auto_setup' => false, 'visibility_timeout' => 30], $client, 'https://sqs.us-east-2.amazonaws.com/123456789012/MyQueue');
+
+        $this->assertSame('first', $connection->get()[0]['id']);
+        ClockMock::sleep(5);
+        $connection->keepalive('first', 5);
+        ClockMock::sleep(26);
+        $this->assertNull($connection->get());
+    }
+
     public function testGetIgnoresMessengerHeadersThatAreNotAJsonObject()
     {
         $client = $this->createMock(SqsClient::class);

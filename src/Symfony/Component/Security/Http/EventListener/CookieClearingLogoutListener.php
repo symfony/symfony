@@ -12,6 +12,8 @@
 namespace Symfony\Component\Security\Http\EventListener;
 
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
+use Symfony\Component\HttpFoundation\Cookie;
+use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Event\ResponseEvent;
 use Symfony\Component\Security\Http\Event\LogoutEvent;
@@ -45,7 +47,7 @@ class CookieClearingLogoutListener implements EventSubscriberInterface
             return;
         }
 
-        $this->clearCookies($response);
+        $this->clearCookies($event->getRequest(), $response);
     }
 
     public function onKernelResponse(ResponseEvent $event): void
@@ -55,13 +57,15 @@ class CookieClearingLogoutListener implements EventSubscriberInterface
         }
 
         unset($this->pendingRequests[$request]);
-        $this->clearCookies($event->getResponse());
+        $this->clearCookies($request, $event->getResponse());
     }
 
-    private function clearCookies(Response $response): void
+    private function clearCookies(Request $request, Response $response): void
     {
         foreach ($this->cookies as $cookieName => $cookieData) {
-            $response->headers->clearCookie($cookieName, $cookieData['path'], $cookieData['domain'], $cookieData['secure'] ?? false, true, $cookieData['samesite'] ?? null, $cookieData['partitioned'] ?? false);
+            // browsers reject SameSite=None, Partitioned and prefixed cookies without the "Secure" attribute, also to clear them
+            $secure = ($cookieData['secure'] ?? false) || $request->isSecure();
+            $response->headers->setCookie(new Cookie($cookieName, null, 1, $cookieData['path'], $cookieData['domain'], $secure ?: null, true, false, $cookieData['samesite'] ?? null, $cookieData['partitioned'] ?? false));
         }
     }
 

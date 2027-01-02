@@ -12,13 +12,14 @@
 namespace Symfony\Component\Notifier\Bridge\Novu;
 
 use Symfony\Component\Notifier\Exception\TransportException;
-use Symfony\Component\Notifier\Exception\TransportExceptionInterface;
 use Symfony\Component\Notifier\Exception\UnsupportedMessageTypeException;
 use Symfony\Component\Notifier\Message\MessageInterface;
 use Symfony\Component\Notifier\Message\PushMessage;
 use Symfony\Component\Notifier\Message\SentMessage;
 use Symfony\Component\Notifier\Transport\AbstractTransport;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
+use Symfony\Contracts\HttpClient\Exception\DecodingExceptionInterface;
+use Symfony\Contracts\HttpClient\Exception\TransportExceptionInterface;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 
 /**
@@ -87,8 +88,12 @@ class NovuTransport extends AbstractTransport
 
         if (201 !== $statusCode) {
             $originalContent = $message->getSubject();
-            $result = $response->toArray(false);
-            $error = $result['message'];
+            try {
+                $result = $response->toArray(false);
+            } catch (DecodingExceptionInterface) {
+                $result = [];
+            }
+            $error = $result['message'] ?? $response->getContent(false);
             throw new TransportException(\sprintf('Unable to post the Novu message: "%s" (%d: "%s").', $originalContent, $statusCode, $error), $response);
         }
 

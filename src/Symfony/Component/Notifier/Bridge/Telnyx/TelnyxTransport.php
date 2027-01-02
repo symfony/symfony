@@ -19,6 +19,7 @@ use Symfony\Component\Notifier\Message\SentMessage;
 use Symfony\Component\Notifier\Message\SmsMessage;
 use Symfony\Component\Notifier\Transport\AbstractTransport;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
+use Symfony\Contracts\HttpClient\Exception\DecodingExceptionInterface;
 use Symfony\Contracts\HttpClient\Exception\TransportExceptionInterface;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 
@@ -91,9 +92,14 @@ final class TelnyxTransport extends AbstractTransport
         }
 
         if (200 !== $statusCode) {
-            $error = $response->toArray(false);
+            try {
+                $error = $response->toArray(false);
+            } catch (DecodingExceptionInterface) {
+                $error = [];
+            }
+
             if (!isset($error['errors'])) {
-                throw new TransportException('Unable to send the SMS.', $response);
+                throw new TransportException('Unable to send the SMS: '.$response->getContent(false), $response);
             }
 
             throw new TransportException('Unable to send the SMS: '.($error['errors'][0]['detail'] ?? 'Unknown reason'), $response);

@@ -18,6 +18,8 @@ use Symfony\Component\Notifier\Message\SentMessage;
 use Symfony\Component\Notifier\Message\SmsMessage;
 use Symfony\Component\Notifier\Transport\AbstractTransport;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
+use Symfony\Contracts\HttpClient\Exception\DecodingExceptionInterface;
+use Symfony\Contracts\HttpClient\Exception\ExceptionInterface;
 use Symfony\Contracts\HttpClient\Exception\TransportExceptionInterface;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 
@@ -123,9 +125,13 @@ final class OvhCloudTransport extends AbstractTransport
         }
 
         if (200 !== $statusCode) {
-            $error = $response->toArray(false);
+            try {
+                $error = $response->toArray(false);
+            } catch (DecodingExceptionInterface) {
+                $error = [];
+            }
 
-            throw new TransportException(\sprintf('Unable to send the SMS: "%s".', $error['message'] ?? 'Unknown error'), $response);
+            throw new TransportException(\sprintf('Unable to send the SMS: "%s".', $error['message'] ?? $response->getContent(false)), $response);
         }
 
         $success = $response->toArray(false);
@@ -152,6 +158,10 @@ final class OvhCloudTransport extends AbstractTransport
         $endpoint = \sprintf('%s://%s/1.0/auth/time', $this->getHttpScheme(), $this->getEndpoint());
         $response = $this->client->request('GET', $endpoint);
 
-        return $response->getContent() - time();
+        try {
+            return $response->getContent() - time();
+        } catch (ExceptionInterface $e) {
+            throw new TransportException('Could not get the time of the remote OvhCloud server.', $response, 0, $e);
+        }
     }
 }

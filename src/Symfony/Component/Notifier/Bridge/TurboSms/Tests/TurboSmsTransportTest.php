@@ -13,6 +13,7 @@ namespace Symfony\Component\Notifier\Bridge\TurboSms\Tests;
 
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\JsonMockResponse;
+use Symfony\Component\HttpClient\Response\MockResponse;
 use Symfony\Component\Notifier\Bridge\TurboSms\TurboSmsTransport;
 use Symfony\Component\Notifier\Exception\LengthException;
 use Symfony\Component\Notifier\Exception\TransportException;
@@ -169,5 +170,25 @@ final class TurboSmsTransportTest extends TransportTestCase
         $this->expectExceptionMessage('The sender length of a TurboSMS message must not exceed 20 characters.');
 
         $transport->send(new SmsMessage('380931234567', 'test', 'abcdefghijklmnopqrstu'));
+    }
+
+    public function testSendWithErrorResponseThatIsNotJson()
+    {
+        $transport = self::createTransport(new MockHttpClient(new MockResponse('<h1>Bad gateway</h1>', ['http_code' => 502])));
+
+        $this->expectException(TransportException::class);
+        $this->expectExceptionMessage('Unable to send SMS with TurboSMS: Error code 502 with message "<h1>Bad gateway</h1>".');
+
+        $transport->send(new SmsMessage('380931234567', 'Hello!'));
+    }
+
+    public function testSendWithUnreachableServer()
+    {
+        $transport = self::createTransport(new MockHttpClient(new MockResponse('', ['error' => 'Could not resolve host'])));
+
+        $this->expectException(TransportException::class);
+        $this->expectExceptionMessage('Could not reach the remote TurboSMS server.');
+
+        $transport->send(new SmsMessage('380931234567', 'Hello!'));
     }
 }

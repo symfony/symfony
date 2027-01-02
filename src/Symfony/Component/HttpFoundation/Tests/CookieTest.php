@@ -61,6 +61,40 @@ class CookieTest extends TestCase
         $this->assertInstanceOf(Cookie::class, Cookie::create($name));
     }
 
+    public function testRawValuesCannotContainSemicolons()
+    {
+        $factories = [
+            static fn () => Cookie::create('MyCookie', 'a; domain=b', 0, '/', null, null, false, true),
+            static fn () => Cookie::create('MyCookie', 'a', 0, '/', null, null, false, true)->withValue('a; domain=b'),
+            static fn () => Cookie::create('MyCookie', 'a; domain=b')->withRaw(),
+            static fn () => Cookie::fromString('MyCookie=a%3B domain=b', true)->withRaw(),
+        ];
+
+        foreach ($factories as $factory) {
+            try {
+                $factory();
+                $this->fail('An exception should have been thrown.');
+            } catch (\InvalidArgumentException $e) {
+                $this->assertSame('The raw value of the cookie "MyCookie" contains invalid characters.', $e->getMessage());
+            }
+        }
+    }
+
+    public function testRawValuesCanContainTheOtherCharactersThatBrowsersAccept()
+    {
+        $value = '{"a": 1, "b": [2, 3]}';
+
+        $this->assertStringStartsWith('MyCookie='.$value.'; path=/', (string) Cookie::create('MyCookie', $value, 0, '/', null, null, false, true));
+        $this->assertStringStartsWith('MyCookie='.$value.'; path=/', (string) Cookie::create('MyCookie')->withRaw()->withValue($value));
+    }
+
+    public function testEncodedValuesCanContainSemicolons()
+    {
+        $this->assertStringStartsWith('MyCookie=a%3Bb;', (string) Cookie::create('MyCookie', 'a;b'));
+        $this->assertStringStartsWith('MyCookie=a%3Bb;', (string) Cookie::create('MyCookie')->withValue('a;b'));
+        $this->assertStringStartsWith('MyCookie=a%3Bb;', (string) Cookie::create('MyCookie', 'b', 0, '/', null, null, false, true)->withRaw(false)->withValue('a;b'));
+    }
+
     public function testInstantiationThrowsExceptionIfCookieNameIsEmpty()
     {
         $this->expectException(\InvalidArgumentException::class);
@@ -674,6 +708,33 @@ class CookieTest extends TestCase
     {
         $this->assertSame(strtotime('Fri, 20 May 2011 15:25:52 GMT'), Cookie::fromString('foo=bar; Expires="Fri, 20 May 2011 15:25:52 GMT"')->getExpiresTime());
         $this->assertSame(1234567890, Cookie::fromString('foo=bar; Expires="1234567890"')->getExpiresTime());
+    }
+
+    #[DataProvider('provideExpiresInUtc')]
+    public function testFromStringReadsExpiresInUtcByDefault(string $expires, int $expected)
+    {
+        $timezone = date_default_timezone_get();
+        date_default_timezone_set('Asia/Tokyo');
+
+        try {
+            $this->assertSame($expected, Cookie::fromString('foo=bar; expires='.$expires)->getExpiresTime());
+        } finally {
+            date_default_timezone_set($timezone);
+        }
+    }
+
+    public static function provideExpiresInUtc(): iterable
+    {
+        yield ['Fri, 20 May 2011 15:25:52', 1305905152];
+        yield ['Fri May 20 15:25:52 2011', 1305905152];
+        yield ['Friday, 20-May-11 15:25:52', 1305905152];
+        yield ['2011-05-20 15:25:52', 1305905152];
+        yield ['Fri, 20 May 2011 15:25:52 GMT', 1305905152];
+        yield ['Fri, 20 May 2011 15:25:52 UTC', 1305905152];
+        yield ['Fri, 20 May 2011 17:25:52 +0200', 1305905152];
+        yield ['Fri, 20 May 2011 11:25:52 EDT', 1305905152];
+        yield ['', 0];
+        yield ['" "', 0];
     }
 
     public function testFromStringUsesTheDefaultPathForAPathWithoutValue()

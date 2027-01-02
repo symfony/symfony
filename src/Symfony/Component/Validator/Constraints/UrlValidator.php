@@ -96,8 +96,8 @@ class UrlValidator extends ConstraintValidator
 
         if ($constraint->requireTld) {
             $urlHost = rtrim(parse_url($value, \PHP_URL_HOST), '.');
-            // the host of URLs with a TLD must include at least a '.' (but it can't be an IP address like '127.0.0.1')
-            if (!str_contains($urlHost, '.') || filter_var($urlHost, \FILTER_VALIDATE_IP)) {
+            // the host of URLs with a TLD must include at least a '.' (but it can't be an IP address like '127.0.0.1', '127.1', '127.0.0.0x1' or '[::ffff:127.0.0.1]', and no TLD starts with a digit)
+            if (!str_contains($urlHost, '.') || '[' === $urlHost[0] || preg_match('/\.\pN[^.]*+$/uD', $urlHost)) {
                 $this->context->buildViolation($constraint->tldMessage)
                     ->setParameter('{{ value }}', $this->formatValue($value))
                     ->setCode(Url::MISSING_TLD_ERROR)

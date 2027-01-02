@@ -56,4 +56,24 @@ class ChatworkTransportTest extends TransportTestCase
 
         $transport->send(new ChatMessage('testMessage'));
     }
+
+    public function testSendWithErrorResponseThatIsNotJson()
+    {
+        $transport = self::createTransport(new MockHttpClient(new MockResponse('<h1>Bad gateway</h1>', ['http_code' => 502])));
+
+        $this->expectException(TransportException::class);
+        $this->expectExceptionMessage('Unable to post the Chatwork message: "Hello!" (502: <h1>Bad gateway</h1>).');
+
+        $transport->send(new ChatMessage('Hello!'));
+    }
+
+    public function testSendWithUnreachableServer()
+    {
+        $transport = self::createTransport(new MockHttpClient(new MockResponse('', ['error' => 'Could not resolve host'])));
+
+        $this->expectException(TransportException::class);
+        $this->expectExceptionMessage('Could not reach the remote Chatwork server.');
+
+        $transport->send(new ChatMessage('Hello!'));
+    }
 }

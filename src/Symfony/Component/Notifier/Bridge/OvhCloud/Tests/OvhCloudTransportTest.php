@@ -136,4 +136,27 @@ final class OvhCloudTransportTest extends TransportTestCase
 
         $this->assertSame(1, $sentMessage->getInfo('totalCreditsRemoved'));
     }
+
+    public function testSendWithErrorResponseThatIsNotJson()
+    {
+        $transport = self::createTransport(new MockHttpClient([
+            new MockResponse((string) time()),
+            new MockResponse('<h1>Bad gateway</h1>', ['http_code' => 502]),
+        ]));
+
+        $this->expectException(TransportException::class);
+        $this->expectExceptionMessage('Unable to send the SMS: "<h1>Bad gateway</h1>".');
+
+        $transport->send(new SmsMessage('0611223344', 'Hello!'));
+    }
+
+    public function testSendWithUnreachableServer()
+    {
+        $transport = self::createTransport(new MockHttpClient(new MockResponse('', ['error' => 'Could not resolve host'])));
+
+        $this->expectException(TransportException::class);
+        $this->expectExceptionMessage('Could not get the time of the remote OvhCloud server.');
+
+        $transport->send(new SmsMessage('0611223344', 'Hello!'));
+    }
 }

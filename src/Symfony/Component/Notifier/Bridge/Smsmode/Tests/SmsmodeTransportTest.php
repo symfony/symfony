@@ -12,6 +12,7 @@
 namespace Symfony\Component\Notifier\Bridge\Smsmode\Tests;
 
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
 use Symfony\Component\Notifier\Bridge\Smsmode\SmsmodeOptions;
@@ -116,5 +117,26 @@ final class SmsmodeTransportTest extends TransportTestCase
         yield ['abcdef ghij'];
         yield [' abcdefghij'];
         yield ['abcdefghij '];
+    }
+
+    #[TestWith(['Señor [Müller], it costs 5 €', [], 'GSM7'])]
+    #[TestWith(['Votre commande est prête', [], 'GSM7'])]
+    #[TestWith(['Zażółć gęślą jaźń', [], 'UNICODE'])]
+    #[TestWith(['Привет', [], 'UNICODE'])]
+    #[TestWith(['Hello 👋', [], 'UNICODE'])]
+    #[TestWith(['Hello 👋', ['body' => ['encoding' => 'GSM7']], 'GSM7'])]
+    public function testEncodingDependsOnTheCharacters(string $text, array $messageOptions, string $expectedEncoding)
+    {
+        $body = null;
+        $client = new MockHttpClient(static function (string $method, string $url, array $options) use (&$body): ResponseInterface {
+            $body = json_decode($options['body'], true)['body'];
+
+            return new MockResponse(json_encode(['messageId' => 'foo']), ['http_code' => 201]);
+        });
+
+        self::createTransport($client, 'sender')->send(new SmsMessage('+33612345678', $text, '', new SmsmodeOptions($messageOptions)));
+
+        $this->assertSame($text, $body['text']);
+        $this->assertSame($expectedEncoding, $body['encoding']);
     }
 }

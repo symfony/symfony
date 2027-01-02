@@ -67,6 +67,7 @@ class MimeTypesTest extends AbstractMimeTypeGuesserTestCase
     #[TestWith(['mpg4', 'video/mpg4'])]
     #[TestWith(['mp3', 'audio/mpeg'])]
     #[TestWith(['jpg', 'image/jpeg'])]
+    #[TestWith(['wmv', 'video/x-ms-wmv'])]
     public function testPreferredMimeType(string $extension, string $mimeType)
     {
         $this->assertSame($mimeType, (new MimeTypes())->getMimeTypes($extension)[0]);

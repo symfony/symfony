@@ -96,6 +96,27 @@ class CachingFactoryDecoratorTest extends TestCase
         $this->assertNotSame($this->factory->createListFromChoices($nest(new \stdClass())), $this->factory->createListFromChoices($nest(new \stdClass())));
     }
 
+    public function testCreateFromChoicesObjectDoesNotCollideWithItsId()
+    {
+        $object = new \stdClass();
+
+        $a = $this->factory->createListFromChoices(['A' => $object]);
+        $b = $this->factory->createListFromChoices(['A' => spl_object_id($object)]);
+
+        $this->assertNotSame($a, $b);
+        $this->assertSame($a, $this->factory->createListFromChoices(['A' => $object]));
+    }
+
+    public function testCreateFromChoicesObjectDoesNotCollideWithIdString()
+    {
+        $object = new \stdClass();
+
+        $a = $this->factory->createListFromChoices(['A' => $object]);
+        $b = $this->factory->createListFromChoices(['A' => "\0".spl_object_id($object)]);
+
+        $this->assertNotSame($a, $b);
+    }
+
     public function testCreateFromChoicesRejectsRecursiveChoices()
     {
         $choices = ['A' => 'a'];

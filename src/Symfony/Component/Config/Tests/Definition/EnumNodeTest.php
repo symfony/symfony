@@ -294,4 +294,34 @@ class EnumNodeTest extends TestCase
 
         $this->assertNull($node->finalize(null));
     }
+
+    public function testNullIsAcceptedWhenTheDefaultIsNull()
+    {
+        $node = new EnumNode('test', null, ['foo', 'bar']);
+        $node->setDefaultValue(null);
+
+        $this->assertNull($node->normalize(null));
+        $this->assertNull($node->finalize(null));
+    }
+
+    public function testNullIsRejectedWhenTheDefaultIsNotNull()
+    {
+        $node = new EnumNode('test', null, ['foo', 'bar']);
+        $node->setDefaultValue('foo');
+
+        $this->expectException(InvalidConfigurationException::class);
+        $this->expectExceptionMessage('The value of type "null" is not allowed for path "test". Permissible values: "foo", "bar".');
+
+        $node->finalize(null);
+    }
+
+    public function testNullIsRejectedWhenThereIsNoDefault()
+    {
+        $node = new EnumNode('test', null, ['foo', 'bar']);
+
+        $this->expectException(InvalidConfigurationException::class);
+        $this->expectExceptionMessage('The value of type "null" is not allowed for path "test". Permissible values: "foo", "bar".');
+
+        $node->finalize(null);
+    }
 }

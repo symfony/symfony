@@ -18,6 +18,7 @@ use Symfony\Component\Notifier\Message\SentMessage;
 use Symfony\Component\Notifier\Message\SmsMessage;
 use Symfony\Component\Notifier\Transport\AbstractTransport;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
+use Symfony\Contracts\HttpClient\Exception\DecodingExceptionInterface;
 use Symfony\Contracts\HttpClient\Exception\TransportExceptionInterface;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 
@@ -71,9 +72,13 @@ final class MailjetTransport extends AbstractTransport
         }
 
         if (200 !== $statusCode) {
-            $content = $response->toArray(false);
-            $errorMessage = $content['requestError']['serviceException']['messageId'] ?? '';
-            $errorInfo = $content['requestError']['serviceException']['text'] ?? '';
+            try {
+                $content = $response->toArray(false);
+            } catch (DecodingExceptionInterface) {
+                $content = [];
+            }
+            $errorMessage = $content['requestError']['serviceException']['messageId'] ?? $statusCode;
+            $errorInfo = $content['requestError']['serviceException']['text'] ?? $response->getContent(false);
 
             throw new TransportException(\sprintf('Unable to send the SMS: '.$errorMessage.' (%s).', $errorInfo), $response);
         }

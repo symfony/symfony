@@ -184,7 +184,7 @@ final class JsonSchemaDumper
                     $enumValues[] = $case;
                 }
             }
-            if (null !== $node->getEnumFqcn() && !\in_array(null, $enumValues, true)) {
+            if ((null !== $node->getEnumFqcn() || $node->isNullable()) && !\in_array(null, $enumValues, true)) {
                 // a node bound to an enum FQCN accepts null and maps it to null
                 $enumValues[] = null;
             }

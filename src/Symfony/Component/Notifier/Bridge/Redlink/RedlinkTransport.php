@@ -18,6 +18,7 @@ use Symfony\Component\Notifier\Message\SentMessage;
 use Symfony\Component\Notifier\Message\SmsMessage;
 use Symfony\Component\Notifier\Transport\AbstractTransport;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
+use Symfony\Contracts\HttpClient\Exception\DecodingExceptionInterface;
 use Symfony\Contracts\HttpClient\Exception\TransportExceptionInterface;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 
@@ -86,17 +87,21 @@ final class RedlinkTransport extends AbstractTransport
             throw new TransportException('Could not reach the remote Redlink server.', $response, 0, $e);
         }
 
-        $content = $response->toArray(false);
-
         if (200 !== $statusCode) {
+            try {
+                $content = $response->toArray(false);
+            } catch (DecodingExceptionInterface) {
+                $content = [];
+            }
+
             $requestUniqueIdentifier = $content['meta']['uniqId'] ?? '';
 
-            $errorMessage = $content['errors'][0]['message'] ?? '';
+            $errorMessage = $content['errors'][0]['message'] ?? $response->getContent(false);
 
             throw new TransportException(\sprintf('Unable to send the SMS: "%s". UniqId: (%s).', $errorMessage, $requestUniqueIdentifier), $response);
         }
 
-        $messageId = $content['data'][0]['externalId'] ?? '';
+        $messageId = $response->toArray(false)['data'][0]['externalId'] ?? '';
 
         $sentMessage = new SentMessage($message, (string) $this);
 

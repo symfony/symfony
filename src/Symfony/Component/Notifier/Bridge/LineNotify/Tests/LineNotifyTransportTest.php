@@ -72,4 +72,14 @@ final class LineNotifyTransportTest extends TransportTestCase
 
         $transport->send(new ChatMessage('testMessage'));
     }
+
+    public function testSendWithErrorResponseThatIsNotJson()
+    {
+        $transport = self::createTransport(new MockHttpClient(new MockResponse('<h1>Bad gateway</h1>', ['http_code' => 502])));
+
+        $this->expectException(TransportException::class);
+        $this->expectExceptionMessage('Unable to post the Line message: "Hello!" (502: "<h1>Bad gateway</h1>").');
+
+        $transport->send(new ChatMessage('Hello!'));
+    }
 }

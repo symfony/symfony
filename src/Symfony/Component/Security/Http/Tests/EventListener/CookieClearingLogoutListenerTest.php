@@ -87,6 +87,41 @@ class CookieClearingLogoutListenerTest extends TestCase
         $this->assertCount(0, $response->headers->getCookies());
     }
 
+    public function testLogoutClearsSecureCookiesOverHttps()
+    {
+        $response = new Response();
+        $event = new LogoutEvent(Request::create('https://example.com/logout'), null);
+        $event->setResponse($response);
+
+        $listener = new CookieClearingLogoutListener([
+            '__Host-foo' => ['path' => null, 'domain' => null],
+            'foo' => ['path' => null, 'domain' => null, 'secure' => false, 'samesite' => Cookie::SAMESITE_NONE],
+        ]);
+        $listener->onLogout($event);
+
+        foreach ($response->headers->getCookies() as $cookie) {
+            $this->assertTrue($cookie->isCleared());
+            $this->assertTrue($cookie->isSecure());
+        }
+        $this->assertSame(['__Host-foo', 'foo'], array_map(static fn (Cookie $cookie) => $cookie->getName(), $response->headers->getCookies()));
+    }
+
+    public function testLogoutOverHttpWithAPrefixedCookieName()
+    {
+        $response = new Response();
+        $event = new LogoutEvent(Request::create('http://example.com/logout'), null);
+        $event->setResponse($response);
+
+        $listener = new CookieClearingLogoutListener(['__Host-foo' => ['path' => null, 'domain' => null, 'secure' => false]]);
+        $listener->onLogout($event);
+
+        $cookies = $response->headers->getCookies();
+        $this->assertCount(1, $cookies);
+        $this->assertSame('__Host-foo', $cookies[0]->getName());
+        $this->assertTrue($cookies[0]->isCleared());
+        $this->assertFalse($cookies[0]->isSecure());
+    }
+
     /**
      * Checks if the patch from https://github.com/symfony/symfony/pull/53703 is available.
      */

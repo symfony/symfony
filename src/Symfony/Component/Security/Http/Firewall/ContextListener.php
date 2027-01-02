@@ -348,10 +348,7 @@ class ContextListener extends AbstractListener
         $userRoles = \array_map('strval', (array) $refreshedUser->getRoles());
         $tokenRoleNames = $token->getRoleNames();
 
-        if (
-            \count($userRoles) !== \count($tokenRoleNames)
-            || \count($userRoles) !== \count(array_intersect($userRoles, $tokenRoleNames))
-        ) {
+        if (array_diff($userRoles, $tokenRoleNames) || array_diff($tokenRoleNames, $userRoles)) {
             return true;
         }
 

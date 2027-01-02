@@ -161,7 +161,7 @@ class AttributeLoader implements LoaderInterface
             $attributeMetadata = null;
 
             if ($hasProperty || $accessorOrMutator) {
-                if (null === $attributeName || 's' !== $name[0] && $hasProperty && $this->hasAttributeNameCollision($reflectionClass, $attributeName, $name)) {
+                if (null === $attributeName || 's' !== $name[0] && $hasProperty && ($this->hasAttributeNameCollision($reflectionClass, $attributeName, $name) || $this->isIgnoredWithProperty($reflectionClass, $method))) {
                     $attributeName = $name;
                 }
 
@@ -265,6 +265,24 @@ class AttributeLoader implements LoaderInterface
                 return true;
             }
         }
+
+        return false;
+    }
+
+    /**
+     * An accessor named like a property, e.g. isActive() and $isActive, exposes it: ignoring one of them ignores the other.
+     */
+    private function isIgnoredWithProperty(\ReflectionClass $class, \ReflectionMethod $accessor): bool
+    {
+        if ($accessor->getAttributes(Ignore::class, \ReflectionAttribute::IS_INSTANCEOF)) {
+            return !$this->hasPublicPropertyForAccessor($class, $accessor->name);
+        }
+
+        do {
+            if ($class->hasProperty($accessor->name)) {
+                return (bool) $class->getProperty($accessor->name)->getAttributes(Ignore::class, \ReflectionAttribute::IS_INSTANCEOF);
+            }
+        } while ($class = $class->getParentClass());
 
         return false;
     }

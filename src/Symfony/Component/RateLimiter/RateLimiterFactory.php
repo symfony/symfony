@@ -63,21 +63,12 @@ final class RateLimiterFactory implements RateLimiterFactoryInterface
                 return $interval;
             }
 
-            // Create DateTimeImmutable from unix timestamp, so the default timezone is ignored and we don't need to
-            // deal with quirks happening when modifying dates using a timezone with DST.
-            $now = \DateTimeImmutable::createFromTimestamp(time());
-
             try {
-                $nowPlusInterval = @$now->modify('+'.$interval);
-            } catch (\DateMalformedStringException $e) {
+                // Days must not be turned into months, as the length of the interval would then depend on the current date
+                return \DateInterval::createFromDateString('+'.$interval);
+            } catch (\DateMalformedIntervalStringException $e) {
                 throw new \LogicException(\sprintf('Cannot parse interval "%s", please use a valid unit as described on https://php.net/datetime.formats#datetime.formats.relative', $interval), 0, $e);
             }
-
-            if (!$nowPlusInterval) {
-                throw new \LogicException(\sprintf('Cannot parse interval "%s", please use a valid unit as described on https://php.net/datetime.formats#datetime.formats.relative', $interval));
-            }
-
-            return $now->diff($nowPlusInterval);
         };
 
         $options

@@ -2928,6 +2928,7 @@ abstract class FrameworkExtensionTestCase extends TestCase
         $this->assertTrue($container->hasDefinition('notifier.channel.sms'));
         $this->assertTrue($container->hasDefinition('notifier.channel_policy'));
         $this->assertTrue($container->getDefinition('notifier.failed_message_listener')->hasTag('kernel.event_subscriber'));
+        $this->assertEquals(new Reference('logger', ContainerInterface::IGNORE_ON_INVALID_REFERENCE), $container->getDefinition('notifier.failed_message_listener')->getArgument(1));
     }
 
     public function testNotifierWithoutTransports()

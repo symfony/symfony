@@ -92,7 +92,11 @@ return static function (ContainerConfigurator $container) {
             ->args([service('notifier')])
 
         ->set('notifier.failed_message_listener', SendFailedMessageToNotifierListener::class)
-            ->args([service('notifier')])
+            ->args([
+                service('notifier'),
+                service('logger')->ignoreOnInvalid(),
+            ])
+            ->tag('monolog.logger', ['channel' => 'messenger'])
 
         ->set('chatter', Chatter::class)
             ->args([

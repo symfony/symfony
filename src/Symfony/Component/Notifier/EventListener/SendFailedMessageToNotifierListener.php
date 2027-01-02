@@ -11,6 +11,7 @@
 
 namespace Symfony\Component\Notifier\EventListener;
 
+use Psr\Log\LoggerInterface;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 use Symfony\Component\Messenger\Event\WorkerMessageFailedEvent;
 use Symfony\Component\Messenger\Exception\HandlerFailedException;
@@ -26,6 +27,7 @@ class SendFailedMessageToNotifierListener implements EventSubscriberInterface
 {
     public function __construct(
         private NotifierInterface $notifier,
+        private ?LoggerInterface $logger = null,
     ) {
     }
 
@@ -46,7 +48,12 @@ class SendFailedMessageToNotifierListener implements EventSubscriberInterface
 
         $recipients = method_exists($this->notifier, 'getAdminRecipients') ? $this->notifier->getAdminRecipients() : [];
 
-        $this->notifier->send($notification, ...$recipients);
+        try {
+            $this->notifier->send($notification, ...$recipients);
+        } catch (\Throwable $e) {
+            // the worker must still send the message to the failure transport and remove it from its own transport
+            $this->logger?->error('Error thrown while sending a notification about the failure of message {class}. Error: "{error}"', ['class' => $envelope->getMessage()::class, 'error' => $e->getMessage(), 'exception' => $e]);
+        }
     }
 
     public static function getSubscribedEvents(): array

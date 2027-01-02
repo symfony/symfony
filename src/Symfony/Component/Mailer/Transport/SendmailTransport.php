@@ -14,6 +14,7 @@ namespace Symfony\Component\Mailer\Transport;
 use Psr\EventDispatcher\EventDispatcherInterface;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\Mailer\Envelope;
+use Symfony\Component\Mailer\Exception\InvalidArgumentException;
 use Symfony\Component\Mailer\SentMessage;
 use Symfony\Component\Mailer\Transport\Smtp\SmtpTransport;
 use Symfony\Component\Mailer\Transport\Smtp\Stream\AbstractStream;
@@ -79,6 +80,17 @@ class SendmailTransport extends AbstractTransport
         return parent::send($message, $envelope);
     }
 
+    public function setTimeout(?float $timeout): static
+    {
+        if (null !== $timeout && (!is_finite($timeout) || $timeout <= 0)) {
+            throw new InvalidArgumentException(\sprintf('The "timeout" option is not valid: it must be a positive number of seconds, "%s" given.', is_nan($timeout) ? 'NAN' : $timeout));
+        }
+
+        $this->stream->setTimeout($timeout);
+
+        return $this;
+    }
+
     public function setRateLimiterFactory(RateLimiterFactoryInterface $rateLimiterFactory): static
     {
         $this->transport?->setRateLimiterFactory($rateLimiterFactory);
@@ -129,10 +141,19 @@ class SendmailTransport extends AbstractTransport
 
         $this->stream->setCommand($command);
         $this->stream->initialize();
-        foreach ($chunks as $chunk) {
-            $this->stream->write($chunk, false);
+        try {
+            foreach ($chunks as $chunk) {
+                $this->stream->write($chunk, false);
+            }
+            $this->stream->flush();
+        } catch (\Throwable $e) {
+            try {
+                $this->stream->terminate();
+            } catch (\Throwable) {
+            }
+
+            throw $e;
         }
-        $this->stream->flush();
         $this->stream->terminate();
 
         $this->getLogger()->debug(\sprintf('Email transport "%s" stopped', __CLASS__));

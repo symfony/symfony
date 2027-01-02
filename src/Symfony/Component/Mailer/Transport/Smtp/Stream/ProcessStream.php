@@ -25,6 +25,10 @@ final class ProcessStream extends AbstractStream
 {
     private string $command;
     private bool $interactive = false;
+    private ?float $timeout = null;
+    private bool $timedOut = false;
+    private ?float $deadline = null;
+    private bool $errIsTempFile = false;
 
     public function setCommand(string $command): void
     {
@@ -34,6 +38,152 @@ final class ProcessStream extends AbstractStream
     public function setInteractive(bool $interactive): void
     {
         $this->interactive = $interactive;
+    }
+
+    public function setTimeout(?float $timeout): static
+    {
+        $this->timeout = $timeout;
+
+        if (null !== $this->stream && null !== $timeout && '\\' !== \DIRECTORY_SEPARATOR) {
+            $this->setNonBlocking();
+        }
+
+        return $this;
+    }
+
+    public function getTimeout(): ?float
+    {
+        return $this->timeout;
+    }
+
+    public function write(string $bytes, bool $debug = true): void
+    {
+        if (null === $this->timeout) {
+            parent::write($bytes, $debug);
+
+            return;
+        }
+
+        if ($this->timedOut) {
+            throw $this->createTimeoutException();
+        }
+
+        if ('\\' === \DIRECTORY_SEPARATOR) {
+            parent::write($bytes, $debug);
+
+            return;
+        }
+
+        if ($debug) {
+            $this->recordDebugWrite($bytes);
+        }
+
+        $bytesToWrite = \strlen($bytes);
+        $totalBytesWritten = 0;
+        $deadline = $this->deadline ?? (microtime(true) + $this->timeout);
+        $waited = false;
+
+        while ($totalBytesWritten < $bytesToWrite) {
+            $bytesWritten = @fwrite($this->in, substr($bytes, $totalBytesWritten));
+            if (false === $bytesWritten) {
+                throw new TransportException('Unable to write bytes on the wire.');
+            }
+            if (0 < $bytesWritten) {
+                $totalBytesWritten += $bytesWritten;
+                $waited = false;
+                if (null === $this->deadline) {
+                    $deadline = microtime(true) + $this->timeout;
+                }
+
+                continue;
+            }
+            if ($waited) {
+                throw new TransportException('Unable to write bytes on the wire.');
+            }
+
+            $remaining = $deadline - microtime(true);
+            if ($remaining <= 0) {
+                $this->timedOut = true;
+
+                throw $this->createTimeoutException();
+            }
+
+            $ready = $this->waitForStream($this->in, true, $remaining);
+            if (0 === $ready) {
+                $this->timedOut = true;
+
+                throw $this->createTimeoutException();
+            }
+            if (false === $ready) {
+                throw new TransportException('Unable to write bytes on the wire.');
+            }
+            if (null !== $ready) {
+                $waited = true;
+            }
+        }
+    }
+
+    public function readLine(): string
+    {
+        if (null === $this->timeout) {
+            return parent::readLine();
+        }
+
+        if ($this->timedOut) {
+            throw $this->createTimeoutException();
+        }
+
+        if ('\\' === \DIRECTORY_SEPARATOR) {
+            return parent::readLine();
+        }
+
+        if (feof($this->out)) {
+            return '';
+        }
+
+        $deadline = $this->deadline ?? (microtime(true) + $this->timeout);
+        $line = '';
+
+        while (true) {
+            $chunk = @fgets($this->out);
+            if (false !== $chunk && '' !== $chunk) {
+                $line .= $chunk;
+                if (str_ends_with($line, "\n")) {
+                    $this->recordDebugRead($line);
+
+                    return $line;
+                }
+
+                continue;
+            }
+
+            if (feof($this->out)) {
+                if ('' !== $line) {
+                    $this->recordDebugRead($line);
+
+                    return $line;
+                }
+
+                throw new TransportException(\sprintf('Connection to "%s" has been closed unexpectedly.', $this->getReadConnectionDescription()));
+            }
+
+            $remaining = $deadline - microtime(true);
+            if ($remaining <= 0) {
+                $this->timedOut = true;
+
+                throw $this->createTimeoutException();
+            }
+
+            $ready = $this->waitForStream($this->out, false, $remaining);
+            if (0 === $ready) {
+                $this->timedOut = true;
+
+                throw $this->createTimeoutException();
+            }
+            if (false === $ready) {
+                throw new TransportException(\sprintf('Unable to read from connection to "%s": ', $this->getReadConnectionDescription()).(error_get_last()['message'] ?? ''));
+            }
+        }
     }
 
     public function initialize(): void
@@ -59,11 +209,27 @@ final class ProcessStream extends AbstractStream
         $this->in = &$pipes[0];
         $this->out = $pipes[1] ?? null;
         $this->err = $err ?: $pipes[2];
+        $this->timedOut = false;
+        $this->errIsTempFile = false !== $err;
+        $this->deadline = !$this->interactive && null !== $this->timeout ? microtime(true) + $this->timeout : null;
+
+        if (null !== $this->timeout && '\\' !== \DIRECTORY_SEPARATOR) {
+            $this->setNonBlocking();
+        }
     }
 
     public function terminate(): void
     {
-        if (null !== $this->stream) {
+        if (null === $this->stream) {
+            $this->timedOut = false;
+            $this->deadline = null;
+            $this->errIsTempFile = false;
+            parent::terminate();
+
+            return;
+        }
+
+        if (null === $this->timeout && !$this->timedOut) {
             fclose($this->in);
             $out = '';
             if (null !== $this->out) {
@@ -81,9 +247,119 @@ final class ProcessStream extends AbstractStream
             if (0 !== $exitCode && !$this->interactive) {
                 $errorMessage = 'Process failed with exit code '.$exitCode.': '.$out.$err;
             }
+
+            parent::terminate();
+
+            if (isset($errorMessage)) {
+                throw new TransportException($errorMessage);
+            }
+
+            return;
         }
 
+        $timedOut = $this->timedOut;
+        $deadline = $this->deadline ?? (microtime(true) + $this->timeout);
+        $errIsTempFile = $this->errIsTempFile;
+        $process = $this->stream;
+        $in = $this->in;
+        $outPipe = $this->out;
+        $errHandle = $this->err;
+        $this->timedOut = false;
+        $this->deadline = null;
+        $this->errIsTempFile = false;
         parent::terminate();
+
+        if ($timedOut) {
+            if (\is_resource($in)) {
+                fclose($in);
+            }
+            if (\is_resource($outPipe)) {
+                fclose($outPipe);
+            }
+            if (\is_resource($errHandle)) {
+                fclose($errHandle);
+            }
+            $this->forceTerminate($process);
+
+            return;
+        }
+
+        if (\is_resource($in)) {
+            fclose($in);
+        }
+
+        $out = '';
+        $err = '';
+
+        while (true) {
+            if ('\\' !== \DIRECTORY_SEPARATOR) {
+                if (\is_resource($outPipe)) {
+                    $out .= $this->drainPipe($outPipe);
+                }
+                if (!$errIsTempFile && \is_resource($errHandle)) {
+                    $err .= $this->drainPipe($errHandle);
+                }
+            }
+
+            $status = proc_get_status($process);
+            if (!$status['running']) {
+                break;
+            }
+
+            $remaining = $deadline - microtime(true);
+            if ($remaining <= 0) {
+                if (\is_resource($outPipe)) {
+                    fclose($outPipe);
+                }
+                if (\is_resource($errHandle)) {
+                    fclose($errHandle);
+                }
+                $this->forceTerminate($process);
+
+                throw $this->createTimeoutException();
+            }
+
+            $wait = min($remaining, 0.01);
+            $read = [];
+            if ('\\' !== \DIRECTORY_SEPARATOR) {
+                if (\is_resource($outPipe) && !feof($outPipe)) {
+                    $read[] = $outPipe;
+                }
+                if (!$errIsTempFile && \is_resource($errHandle) && !feof($errHandle)) {
+                    $read[] = $errHandle;
+                }
+            }
+            if ([] !== $read) {
+                $write = $except = [];
+                $sec = (int) $wait;
+                $usec = (int) (($wait - $sec) * 1000000);
+                @stream_select($read, $write, $except, $sec, $usec);
+            } else {
+                usleep((int) ($wait * 1000000));
+            }
+        }
+
+        if (\is_resource($outPipe)) {
+            $out .= $this->drainPipe($outPipe);
+            fclose($outPipe);
+        }
+        if (!$errIsTempFile && \is_resource($errHandle)) {
+            $err .= $this->drainPipe($errHandle);
+            fclose($errHandle);
+        }
+
+        $closeCode = proc_close($process);
+        $exitCode = 0 <= $status['exitcode'] ? $status['exitcode'] : $closeCode;
+
+        if ($errIsTempFile && \is_resource($errHandle)) {
+            rewind($errHandle);
+            $err = stream_get_contents($errHandle);
+            fclose($errHandle);
+        }
+
+        if (0 !== $exitCode && !$this->interactive) {
+            $errorMessage = 'Process failed with exit code '.$exitCode.': '.$out.$err;
+        }
 
         if (isset($errorMessage)) {
             throw new TransportException($errorMessage);
@@ -93,5 +369,84 @@ final class ProcessStream extends AbstractStream
     protected function getReadConnectionDescription(): string
     {
         return 'process '.$this->command;
+    }
+
+    private function setNonBlocking(): void
+    {
+        if (\is_resource($this->in)) {
+            stream_set_blocking($this->in, false);
+        }
+        if (\is_resource($this->out)) {
+            stream_set_blocking($this->out, false);
+        }
+        if (!$this->errIsTempFile && \is_resource($this->err)) {
+            stream_set_blocking($this->err, false);
+        }
+    }
+
+    private function createTimeoutException(): TransportException
+    {
+        return new TransportException(\sprintf('Connection to "%s" timed out.', $this->getReadConnectionDescription()));
+    }
+
+    private function waitForStream($stream, bool $forWrite, float $timeout): int|false|null
+    {
+        $read = $forWrite ? [] : [$stream];
+        $write = $forWrite ? [$stream] : [];
+        $except = [];
+        $sec = (int) $timeout;
+        $usec = (int) (($timeout - $sec) * 1000000);
+        $interrupted = false;
+
+        $previous = set_error_handler(static function (int $type, string $msg) use (&$interrupted, &$previous) {
+            if (\E_WARNING === $type && str_contains($msg, 'Interrupted system call')) {
+                $interrupted = true;
+
+                return true;
+            }
+
+            return $previous ? $previous($type, $msg) : false;
+        });
+
+        try {
+            $ready = @stream_select($read, $write, $except, $sec, $usec);
+        } finally {
+            restore_error_handler();
+        }
+
+        if ($interrupted) {
+            return null;
+        }
+
+        return $ready;
+    }
+
+    private function drainPipe($pipe): string
+    {
+        $data = '';
+        while (false !== $chunk = @fread($pipe, 8192)) {
+            if ('' === $chunk) {
+                break;
+            }
+            $data .= $chunk;
+        }
+
+        return $data;
+    }
+
+    private function forceTerminate($process): void
+    {
+        @proc_terminate($process);
+
+        $graceDeadline = microtime(true) + 0.1;
+        while (proc_get_status($process)['running'] && microtime(true) < $graceDeadline) {
+            usleep(5000);
+        }
+
+        if (proc_get_status($process)['running']) {
+            @proc_terminate($process, 9);
+        }
+
+        @proc_close($process);
     }
 }

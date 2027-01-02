@@ -36,6 +36,19 @@ trait ConstructorArgumentsTestTrait
         $this->assertEquals(new ConstructorArgumentsObject(10, '', null), $result);
     }
 
+    public function testDefaultConstructorArgumentsWithSerializedNames()
+    {
+        $denormalizer = $this->getDenormalizerForConstructArguments();
+
+        $result = $denormalizer->denormalize(['body' => 'hello'], ConstructorArgumentsWithSerializedNamesObject::class, null, [
+            'default_constructor_arguments' => [
+                ConstructorArgumentsWithSerializedNamesObject::class => ['senderName' => 'Jane', 'lang' => 'fr'],
+            ],
+        ]);
+
+        $this->assertEquals(new ConstructorArgumentsWithSerializedNamesObject('hello', 'Jane', 'fr'), $result);
+    }
+
     public function testMetadataAwareNameConvertorWithNotSerializedConstructorParameter()
     {
         $denormalizer = $this->getDenormalizerForConstructArguments();

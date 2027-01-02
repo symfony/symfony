@@ -425,10 +425,10 @@ abstract class AbstractNormalizer implements NormalizerInterface, DenormalizerIn
                     }
 
                     $unsetKeys[] = $key;
-                } elseif (\array_key_exists($key, $context[static::DEFAULT_CONSTRUCTOR_ARGUMENTS][$class] ?? [])) {
-                    $params[$paramName] = $context[static::DEFAULT_CONSTRUCTOR_ARGUMENTS][$class][$key];
-                } elseif (\array_key_exists($key, $this->defaultContext[self::DEFAULT_CONSTRUCTOR_ARGUMENTS][$class] ?? [])) {
-                    $params[$paramName] = $this->defaultContext[self::DEFAULT_CONSTRUCTOR_ARGUMENTS][$class][$key];
+                } elseif (\array_key_exists($name = $paramName, $defaults = $context[static::DEFAULT_CONSTRUCTOR_ARGUMENTS][$class] ?? []) || \array_key_exists($name = $key, $defaults)) {
+                    $params[$paramName] = $defaults[$name];
+                } elseif (\array_key_exists($name = $paramName, $defaults = $this->defaultContext[self::DEFAULT_CONSTRUCTOR_ARGUMENTS][$class] ?? []) || \array_key_exists($name = $key, $defaults)) {
+                    $params[$paramName] = $defaults[$name];
                 } elseif ($constructorParameter->isDefaultValueAvailable()) {
                     $params[$paramName] = $constructorParameter->getDefaultValue();
                 } elseif (!($context[self::REQUIRE_ALL_PROPERTIES] ?? $this->defaultContext[self::REQUIRE_ALL_PROPERTIES] ?? false) && $constructorParameter->hasType() && $constructorParameter->getType()->allowsNull()) {

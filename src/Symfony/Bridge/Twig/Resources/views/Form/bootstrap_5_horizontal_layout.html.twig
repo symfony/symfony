@@ -68,12 +68,14 @@
 
 {% block fieldset_form_row -%}
     {%- set widget_attr = {} -%}
-    {%- if help -%}
-        {%- set widget_attr = {attr: {'aria-describedby': id ~ '_help'}} -%}
+    {%- set ids = (help ? [id ~ '_help'] : [])|merge(errors|map((_, index) => id ~ '_error' ~ (index + 1))) -%}
+    {%- if ids|length > 0 -%}
+        {#- "form_row" may have already added these ids to the description given by the application -#}
+        {%- set aria_describedby = attr['aria-describedby']|default('')|split(' ')|filter(value => value not in ids)|merge(ids) -%}
+        {%- set widget_attr = {attr: {'aria-describedby': aria_describedby|join(' ')|trim}} -%}
     {%- endif -%}
     {%- if errors|length > 0 -%}
-        {%- set aria_describedby = (help ? [id ~ '_help'] : [])|merge(errors|map((_, index) => id ~ '_error' ~ (index + 1))) -%}
-        {%- set widget_attr = {attr: {'aria-describedby': aria_describedby|join(' '), 'aria-invalid': 'true'}} -%}
+        {%- set widget_attr = {attr: widget_attr.attr|merge({'aria-invalid': 'true'})} -%}
     {%- endif -%}
     {%- if label is not same as(false) -%}
         {%- set row_attr = {'aria-labelledby': label_attr.id|default(id ~ '-label')}|merge(row_attr) -%}
@@ -119,11 +121,13 @@
 
 {% block checkbox_row -%}
     {%- set widget_attr = {} -%}
+    {%- set aria_describedby = attr['aria-describedby']|default ? [attr['aria-describedby']] : [] -%}
     {%- if help -%}
-        {%- set widget_attr = {attr: {'aria-describedby': id ~ '_help'}} -%}
+        {%- set aria_describedby = aria_describedby|merge([id ~ '_help']) -%}
+        {%- set widget_attr = {attr: {'aria-describedby': aria_describedby|join(' ')}} -%}
     {%- endif -%}
     {%- if errors|length > 0 -%}
-        {%- set aria_describedby = (help ? [id ~ '_help'] : [])|merge(errors|map((_, index) => id ~ '_error' ~ (index + 1))) -%}
+        {%- set aria_describedby = aria_describedby|merge(errors|map((_, index) => id ~ '_error' ~ (index + 1))) -%}
         {%- set widget_attr = {attr: {'aria-describedby': aria_describedby|join(' '), 'aria-invalid': 'true'}} -%}
     {%- endif -%}
     <div{% with {attr: row_attr|merge({class: (row_attr.class|default('mb-3') ~ ' row')|trim})} %}{{ block('attributes') }}{% endwith %}>{#--#}

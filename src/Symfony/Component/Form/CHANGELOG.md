@@ -16,6 +16,7 @@ CHANGELOG
  * Guess the `accept` attribute of `FileType` from the `extensions` option of the `File` and `Image` constraints
  * Guess `FileType` with the `multiple` option for an `All` constraint that contains a `File` or `Image` constraint
  * Add the `error_translation_locale` option to `FormType` to translate the error messages of a form in another locale than the one of the translator
+ * Add the `focus_first_error` option to `FormType` to move the focus to the first invalid field when a form is displayed with errors
 
 8.2
 ---

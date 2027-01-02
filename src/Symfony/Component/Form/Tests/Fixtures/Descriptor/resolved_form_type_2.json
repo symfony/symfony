@@ -19,6 +19,7 @@
             "empty_data",
             "error_bubbling",
             "error_translation_locale",
+            "focus_first_error",
             "form_attr",
             "getter",
             "help",

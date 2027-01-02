@@ -123,6 +123,11 @@ class FormType extends BaseType
 
         if (!$view->parent) {
             self::resolveFormId($view, $form);
+
+            if ($options['focus_first_error'] && $field = self::findFirstInvalidField($view)) {
+                self::removeAutofocus($view);
+                $field->vars['attr']['autofocus'] = true;
+            }
         }
     }
 
@@ -194,6 +199,7 @@ class FormType extends BaseType
             'getter' => null,
             'setter' => null,
             'error_translation_locale' => null,
+            'focus_first_error' => false,
         ]);
 
         $resolver->setAllowedTypes('label_attr', 'array');
@@ -206,10 +212,12 @@ class FormType extends BaseType
         $resolver->setAllowedTypes('getter', ['null', 'callable']);
         $resolver->setAllowedTypes('setter', ['null', 'callable']);
         $resolver->setAllowedTypes('error_translation_locale', ['null', 'string']);
+        $resolver->setAllowedTypes('focus_first_error', 'bool');
 
         $resolver->setInfo('getter', 'A callable that accepts two arguments (the view data and the current form field) and must return a value.');
         $resolver->setInfo('setter', 'A callable that accepts three arguments (a reference to the view data, the submitted value and the current form field).');
         $resolver->setInfo('error_translation_locale', 'The locale to translate the error messages of the form in, null to use the locale of the translator. Only the option of the root form is used.');
+        $resolver->setInfo('focus_first_error', 'Whether the first invalid field gets the "autofocus" attribute when the form is displayed with errors. Only the option of the root form is used.');
     }
 
     public function getParent(): ?string
@@ -306,6 +314,62 @@ class FormType extends BaseType
             }
 
             self::collectFormAttr($childView, $child, $all, $identifier, $referencing);
+        }
+    }
+
+    private static function findFirstInvalidField(FormView $view): ?FormView
+    {
+        foreach ($view->children as $child) {
+            $field = self::findFirstInvalidField($child);
+
+            if (!$field && \count($child->vars['errors'] ?? [])) {
+                $field = self::findFirstFocusableField($child);
+            }
+
+            if ($field) {
+                return $field;
+            }
+        }
+
+        return null;
+    }
+
+    private static function findFirstFocusableField(FormView $view): ?FormView
+    {
+        // buttons don't have this variable
+        if (!isset($view->vars['compound'])) {
+            return null;
+        }
+
+        if (!$view->vars['compound']) {
+            return $view->vars['disabled'] || \in_array('hidden', $view->vars['block_prefixes'], true) ? null : $view;
+        }
+
+        $children = $view->children;
+
+        if (preg_match('/\w+/', $view->vars['date_pattern'] ?? '', $matches)) {
+            // the fields of a date are displayed in the order of its pattern
+            $children = [$children[$matches[0]], ...$children];
+        } elseif (($view->vars['expanded'] ?? false) && !$view->vars['multiple']) {
+            // the keyboard enters a list of radio buttons through the checked one
+            $children = [...array_filter($children, static fn (FormView $child) => $child->vars['checked']), ...$children];
+        }
+
+        foreach ($children as $child) {
+            if ($field = self::findFirstFocusableField($child)) {
+                return $field;
+            }
+        }
+
+        return null;
+    }
+
+    private static function removeAutofocus(FormView $view): void
+    {
+        unset($view->vars['attr']['autofocus']);
+
+        foreach ($view->children as $child) {
+            self::removeAutofocus($child);
         }
     }
 }

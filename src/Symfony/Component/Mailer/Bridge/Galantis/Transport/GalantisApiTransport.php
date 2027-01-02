@@ -17,6 +17,7 @@ use Symfony\Component\Mailer\Envelope;
 use Symfony\Component\Mailer\Exception\HttpTransportException;
 use Symfony\Component\Mailer\Exception\InvalidArgumentException;
 use Symfony\Component\Mailer\Exception\RuntimeException;
+use Symfony\Component\Mailer\Exception\UnconfirmedDeliveryException;
 use Symfony\Component\Mailer\Header\MetadataHeader;
 use Symfony\Component\Mailer\Header\TagHeader;
 use Symfony\Component\Mailer\Header\TrackingHeader;
@@ -123,8 +124,14 @@ final class GalantisApiTransport extends AbstractApiTransport
         $rule = $detail['rule'] ?? $error['code'] ?? null;
         $message = $this->describe('Unable to send an email: '.($error['message'] ?? 'unknown error'), $rule, $detail['pointer'] ?? null, $error['fix'] ?? null, $statusCode);
 
-        if ('recipient_not_accepted' === $rule) {
+        // another transport must not send this email: the address is refused, or somebody has to accept the email first
+        if (\in_array($rule, ['recipient_not_accepted', 'approval_unavailable', 'approval_content_unsettled', 'approval_request_limit'], true)) {
             throw new RuntimeException($message);
+        }
+
+        // another request has the same key, so Galantis may have the email already
+        if (str_starts_with($rule ?? '', 'idempotency_')) {
+            throw new UnconfirmedDeliveryException($message);
         }
 
         throw new HttpTransportException($message, $response);
@@ -260,7 +267,7 @@ final class GalantisApiTransport extends AbstractApiTransport
         $tracking = TrackingHeader::fromHeaders($email->getHeaders());
 
         if ($tracking?->getOpens() || $tracking?->getClicks()) {
-            throw new InvalidArgumentException('Galantis does not track opens and clicks.');
+            throw new InvalidArgumentException('Galantis tracks opens and clicks per sending domain, not per email.');
         }
     }
 
@@ -303,7 +310,7 @@ final class GalantisApiTransport extends AbstractApiTransport
         }
 
         uksort($positions, static fn ($a, $b) => \strlen($b) <=> \strlen($a));
-        $references = implode('|', array_map(static fn ($reference) => preg_quote($reference, '/'), array_keys($positions)));
+        $references = implode('|', \array_map(static fn ($reference) => preg_quote($reference, '/'), array_keys($positions)));
 
         $html = preg_replace_callback('/(?<![a-z0-9])cid:('.$references.')(?=["\'\s)>]|&(?:quot|apos|#0*3[49]);|$)/i', static function (array $matches) use (&$attachments, $positions): string {
             // the scheme is matched whatever its case, a reference is not

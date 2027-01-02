@@ -22,6 +22,7 @@ use Symfony\Component\Mailer\Exception\HttpTransportException;
 use Symfony\Component\Mailer\Exception\InvalidArgumentException;
 use Symfony\Component\Mailer\Exception\RuntimeException;
 use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
+use Symfony\Component\Mailer\Exception\UnconfirmedDeliveryException;
 use Symfony\Component\Mailer\Header\MetadataHeader;
 use Symfony\Component\Mailer\Header\TagHeader;
 use Symfony\Component\Mailer\Header\TrackingHeader;
@@ -110,7 +111,7 @@ class GalantisApiTransportTest extends TestCase
     public function testTheEnvelopeDecidesWhoGetsTheEmail(array $recipients, array $expected)
     {
         $email = $this->createEmail()->cc('grace@example.com')->bcc('archive@example.com');
-        $envelope = new Envelope(new Address('orders@news.yourshop.com'), array_map(Address::create(...), $recipients));
+        $envelope = new Envelope(new Address('orders@news.yourshop.com'), \array_map(Address::create(...), $recipients));
 
         (new GalantisApiTransport('KEY', null, $this->createClient($request)))->send($email, $envelope);
 
@@ -184,14 +185,14 @@ class GalantisApiTransportTest extends TestCase
     {
         yield 'two senders' => [static fn (Email $email) => $email->addFrom('second@news.yourshop.com'), 'The Galantis API takes one "From" address, 2 given.'];
         yield 'two reply addresses' => [static fn (Email $email) => $email->replyTo('a@example.com', 'b@example.com'), 'The Galantis API takes one "Reply-To" address, 2 given.'];
-        yield 'twelve people' => [static fn (Email $email) => $email->bcc(...array_map(static fn ($i) => $i.'@example.com', range(1, 11))), 'does not support more than 11 recipients, 12 given.'];
+        yield 'twelve people' => [static fn (Email $email) => $email->bcc(...\array_map(static fn ($i) => $i.'@example.com', range(1, 11))), 'does not support more than 11 recipients, 12 given.'];
         yield 'nobody in To' => [static fn (Email $email) => $email->bcc('b@example.com')->getHeaders()->remove('To'), 'needs an address in "To"'];
         yield 'a header of the provider' => [static fn (Email $email) => $email->getHeaders()->addTextHeader('List-Unsubscribe', '<https://example.com>'), 'does not take the "List-Unsubscribe" header'];
         yield 'a header twice' => [static function (Email $email) {
             $email->getHeaders()->addTextHeader('X-A', '1');
             $email->getHeaders()->addTextHeader('X-A', '2');
         }, 'takes a header once, "X-A" is given twice.'];
-        yield 'tracking' => [static fn (Email $email) => $email->getHeaders()->add(new TrackingHeader(true)), 'Galantis does not track opens and clicks.'];
+        yield 'tracking' => [static fn (Email $email) => $email->getHeaders()->add(new TrackingHeader(true)), 'Galantis tracks opens and clicks per sending domain, not per email.'];
         yield 'an unknown charset' => [static fn (Email $email) => $email->text('Hi', 'x-unknown'), 'the "x-unknown" charset cannot be converted to it.'];
     }
 
@@ -236,16 +237,41 @@ class GalantisApiTransportTest extends TestCase
         $this->assertSame(self::ID, $message->getMessageId());
     }
 
-    public function testAnAddressThatIsNotAcceptedIsNotGivenToTheNextTransport()
+    #[DataProvider('getFinalErrors')]
+    public function testAFinalErrorIsNotGivenToTheNextTransport(int $code, string $rule)
     {
-        $client = new MockHttpClient($this->createError(422, 'recipient_not_accepted'));
+        $client = new MockHttpClient($this->createError($code, $rule));
+        $next = $this->createMock(TransportInterface::class);
+        $next->expects($this->never())->method('send');
 
         try {
-            (new GalantisApiTransport('KEY', null, $client))->send($this->createEmail());
-            $this->fail('The refusal should be thrown.');
+            (new FailoverTransport([new GalantisApiTransport('KEY', null, $client), $next]))->send($this->createEmail());
+            $this->fail('The error should be thrown.');
         } catch (RuntimeException $e) {
             $this->assertNotInstanceOf(TransportExceptionInterface::class, $e);
         }
+    }
+
+    public static function getFinalErrors(): iterable
+    {
+        yield 'the address is refused' => [422, 'recipient_not_accepted'];
+        yield 'nobody can accept the email now' => [409, 'approval_unavailable'];
+        yield 'nobody can be shown the whole email' => [409, 'approval_content_unsettled'];
+        yield 'too many emails wait for approval' => [429, 'approval_request_limit'];
+    }
+
+    #[DataProvider('getUnconfirmedDeliveries')]
+    public function testAnEmailThatMayHaveBeenTakenIsUnconfirmed(string $rule)
+    {
+        $this->expectException(UnconfirmedDeliveryException::class);
+
+        (new GalantisApiTransport('KEY', null, new MockHttpClient($this->createError(409, $rule))))->send($this->createEmail());
+    }
+
+    public static function getUnconfirmedDeliveries(): iterable
+    {
+        yield 'the first request is still running' => ['idempotency_in_flight'];
+        yield 'the key was used for another email' => ['idempotency_key_reused'];
     }
 
     public function testAnErrorNamesItsRuleAndWhatToDo()

@@ -38,7 +38,9 @@ Everything one email can hold in the API:
 
 The envelope decides who gets the email, so a redirect with `mailer.envelope.recipients` works. The API takes `To`, `Cc` and `Bcc` addresses without a name. It writes the `Message-ID`, `Date`, `Sender`, `Return-Path` and DKIM headers itself.
 
-The transport throws an `InvalidArgumentException` before sending when an email has something the API does not take: a second `From` or `Reply-To` address, more than 11 recipients, nobody in `To`, another custom header, the same header twice, or a `TrackingHeader` that turns tracking on (Galantis does not track opens and clicks). It does the same for an envelope with several recipients that the email does not name in `To` or `Cc`, because the API would show the first one to the others.
+The transport throws an `InvalidArgumentException` before sending when an email has something the API does not take: a second `From` or `Reply-To` address, more than 11 recipients, nobody in `To`, another custom header, the same header twice, or a `TrackingHeader` that turns tracking on. It does the same for an envelope with several recipients that the email does not name in `To` or `Cc`, because the API would show the first one to the others.
+
+Galantis tracks opens and clicks per sending domain, and only when you turned it on there. A `TrackingHeader` does not change that: send an email that must not be tracked from a domain that has it off.
 
 ### Not twice
 
@@ -52,9 +54,11 @@ The key has 8 to 128 characters and is not sent to the recipient. Without it, ea
 
 ### Refusals and failover
 
-Galantis checks before every send whether the recipient may be written to. When the answer is no, nobody gets the email, and the transport throws a `Symfony\Component\Mailer\Exception\RuntimeException` with the reason, such as `recipient_suppressed`. This exception is not a `TransportExceptionInterface`: a `failover()` or `roundrobin()` transport stops there. It does not mark the transport as dead, and it does not give the email to a provider that does not know that this person said no.
+Galantis checks before every send whether the recipient may be written to, and whether your plan has room. When a check says no, nobody gets the email, and the transport throws a `Symfony\Component\Mailer\Exception\RuntimeException` with the reason, such as `recipient_suppressed`. This exception is not a `TransportExceptionInterface`: a `failover()` or `roundrobin()` transport stops there. It does not mark the transport as dead, and it does not give the email to a provider that does not know that this person said no. The transport throws the same exception when somebody has to accept the email first and cannot be asked now.
 
 With the Messenger component, the exception comes inside a `Symfony\Component\Messenger\Exception\HandlerFailedException`: `getWrappedExceptions()` holds it.
+
+When an earlier request with the same key is still running, or was for a different email, Galantis may already have the email. The transport then throws a `Symfony\Component\Mailer\Exception\UnconfirmedDeliveryException`. Add `?retry_unconfirmed=0` after `failover(...)` or `roundrobin(...)` to not try the next transport.
 
 Every other error is an `HttpTransportException`, as in the other bridges.
 

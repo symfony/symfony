@@ -1,0 +1,15 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-31T20:28:37Z
+
+Thanks for the PR. The requests match your API documentation, and all the tests pass on my side.
+
+One question is left. Your documentation page says that a sender can contain spaces, but the bridge refuses them. Can you check which one is right?
+
+---------------------------------------------------------------------------
+
+by hfaresent85 at 2027-01-02T12:33:48Z
+
+Thanks for checking. The documentation is right: the API accepts a sender of up to 11 printable ASCII characters, spaces and punctuation included, or a number of up to 15 digits. The bridge was stricter than the API.
+
+I have updated the bridge to match (the value is also trimmed, as the API does), changed the README, and used `My Shop` in the send test. A sender with non-ASCII or control characters is still refused. It is still a single commit.

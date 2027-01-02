@@ -86,6 +86,19 @@ class VcsIgnoredFilterIteratorTest extends IteratorTestCase
             ],
         ];
 
+        yield 'a negated pattern starting with an exclamation mark' => [
+            [
+                '.gitignore' => "*\n!!a.txt\n",
+            ],
+            [
+                '!a.txt',
+                'b.txt',
+            ],
+            [
+                '!a.txt',
+            ],
+        ];
+
         yield 'a BOM at the start of the file' => [
             [
                 '.gitignore' => "\xEF\xBB\xBF*.txt\n",

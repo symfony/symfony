@@ -1,6 +1,11 @@
 CHANGELOG
 =========
 
+3.9
+---
+
+ * Add the plural rules of 55 languages to `TranslatorTrait`
+
 3.8
 ---
 

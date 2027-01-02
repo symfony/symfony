@@ -329,6 +329,32 @@ class TranslatorTest extends TestCase
     }
 
     /**
+     * @dataProvider getTwoPluralForms
+     */
+    #[DataProvider('getTwoPluralForms')]
+    public function testTwoPluralForms(string $expected, float $number, string $locale)
+    {
+        $this->assertSame($expected, $this->getTranslator()->trans('one|other', ['%count%' => $number], null, $locale));
+    }
+
+    public static function getTwoPluralForms(): iterable
+    {
+        foreach (['ast', 'gsw', 'rm', 'rm_CH', 'tn', 'xh', 'yi'] as $locale) {
+            yield ['one', 1, $locale];
+            foreach ([0, 1.5, 2, 21] as $number) {
+                yield ['other', $number, $locale];
+            }
+        }
+
+        foreach (['as', 'ceb', 'si', 'tl', 'tl_PH'] as $locale) {
+            yield ['one', 0, $locale];
+            yield ['one', 1, $locale];
+            yield ['other', 2, $locale];
+            yield ['other', 21, $locale];
+        }
+    }
+
+    /**
      * @dataProvider getLocalesWithSubtags
      */
     #[DataProvider('getLocalesWithSubtags')]

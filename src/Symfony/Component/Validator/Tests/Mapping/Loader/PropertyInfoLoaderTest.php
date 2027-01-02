@@ -19,6 +19,7 @@ use Symfony\Component\PropertyInfo\PropertyListExtractorInterface;
 use Symfony\Component\PropertyInfo\PropertyTypeExtractorInterface;
 use Symfony\Component\PropertyInfo\Type as LegacyType;
 use Symfony\Component\TypeInfo\Type;
+use Symfony\Component\TypeInfo\Type\ArrayShapeType;
 use Symfony\Component\Validator\Constraints\All;
 use Symfony\Component\Validator\Constraints\Iban;
 use Symfony\Component\Validator\Constraints\NotBlank;
@@ -501,5 +502,14 @@ class PropertyInfoLoaderTest extends TestCase
         yield 'collection of scalars rejects object' => [Type::list(Type::union(Type::int(), Type::string())), [new \DateTimeImmutable()], 1];
         yield 'collection of nullable scalar accepts null' => [Type::list(Type::nullable(Type::int())), [1, null], 0];
         yield 'collection of nullable scalar rejects object' => [Type::list(Type::nullable(Type::int())), [new \DateTimeImmutable()], 1];
+
+        if (!class_exists(ArrayShapeType::class)) {
+            return;
+        }
+
+        yield 'sealed array shape rejects other types' => [Type::arrayShape(['id' => Type::int()]), ['id' => 'foo'], 1];
+        yield 'unsealed array shape accepts any extra value' => [Type::arrayShape(['id' => Type::int()], false), ['id' => 1, 'name' => 'foo', 'date' => null], 0];
+        yield 'unsealed array shape accepts extra values of its type' => [Type::arrayShape(['id' => Type::int()], false, Type::string(), Type::string()), ['id' => 1, 'name' => 'foo'], 0];
+        yield 'unsealed array shape rejects extra values of another type' => [Type::arrayShape(['id' => Type::int()], false, Type::string(), Type::string()), ['id' => 1, 'name' => [], 'date' => null], 2];
     }
 }

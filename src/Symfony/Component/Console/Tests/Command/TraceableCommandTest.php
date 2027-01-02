@@ -24,6 +24,7 @@ use Symfony\Component\Console\Tester\CommandTester;
 use Symfony\Component\Console\Tests\Fixtures\InvokableTestCommand;
 use Symfony\Component\Console\Tests\Fixtures\InvokableWithAskCommand;
 use Symfony\Component\Console\Tests\Fixtures\LoopExampleCommand;
+use Symfony\Component\Console\Tests\Fixtures\MethodBasedTestCommand;
 use Symfony\Component\Stopwatch\Stopwatch;
 
 class TraceableCommandTest extends TestCase
@@ -109,6 +110,38 @@ class TraceableCommandTest extends TestCase
     {
         yield 'static closure' => [\Closure::bind(static fn (): int => Command::SUCCESS, null, null)];
         yield 'function name' => [__NAMESPACE__.'\traceableCommandCode'];
+    }
+
+    #[DataProvider('provideInvokableCode')]
+    public function testInvokableCommandInfoIdentifiesTheCommandCode(callable $code, array $expected)
+    {
+        $command = new Command('app:test');
+        $command->setCode($code);
+        $traceableCommand = new TraceableCommand($command, new Stopwatch());
+
+        self::assertSame($expected, $traceableCommand->invokableCommandInfo);
+    }
+
+    public static function provideInvokableCode(): iterable
+    {
+        $method = new \ReflectionMethod(MethodBasedTestCommand::class, 'cmd1');
+        $invoke = new \ReflectionMethod(MethodBasedTestCommand::class, '__invoke');
+
+        yield 'method' => [new MethodBasedTestCommand()->cmd1(...), [
+            'executor' => MethodBasedTestCommand::class.'::cmd1',
+            'file' => $method->getFileName(),
+            'line' => $method->getStartLine(),
+        ]];
+        yield '__invoke' => [new MethodBasedTestCommand()(...), [
+            'class' => MethodBasedTestCommand::class,
+            'file' => $invoke->getFileName(),
+            'line' => $invoke->getStartLine(),
+        ]];
+        yield 'closure' => [static fn (): int => Command::SUCCESS, [
+            'class' => self::class,
+            'file' => __FILE__,
+            'line' => __LINE__ - 3,
+        ]];
     }
 
     public function testArgumentsCaptureValueSetDuringInteract()

@@ -168,9 +168,12 @@ final class TraceableCommand extends Command
     {
         if ($code instanceof InvokableCommand) {
             $r = \Closure::bind(fn () => $this->invokable, $code, InvokableCommand::class)();
+            $class = $r->getClosureScopeClass()?->name;
 
-            $this->invokableCommandInfo = [
-                'class' => $r->getClosureScopeClass()->name ?? \Closure::class,
+            $this->invokableCommandInfo = (null === $class || $r->isAnonymous() || '__invoke' === $r->name
+                ? ['class' => $class ?? \Closure::class]
+                : ['executor' => $class.'::'.$r->name]
+            ) + [
                 'file' => $r->getFileName(),
                 'line' => $r->getStartLine(),
             ];
